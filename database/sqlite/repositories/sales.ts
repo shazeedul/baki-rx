@@ -9,6 +9,10 @@ export const getSales = async (db: SQLite.SQLiteDatabase, customerId?: string): 
   return await db.getAllAsync<Sale>('SELECT * FROM sales WHERE deleted_at IS NULL ORDER BY date DESC');
 };
 
+export const getSale = async (db: SQLite.SQLiteDatabase, id: string): Promise<Sale | null> => {
+  return await db.getFirstAsync<Sale>('SELECT * FROM sales WHERE id = ?', [id]);
+};
+
 export const createSale = async (
   db: SQLite.SQLiteDatabase, 
   data: Omit<Sale, 'id' | 'created_at' | 'updated_at' | 'deleted_at' | 'sync_status'>

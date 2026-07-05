@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { View, Text, Button, FlatList, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, Button, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getSales } from "../../../database/sqlite/repositories/sales";
@@ -29,7 +29,10 @@ export default function SalesScreen() {
   );
 
   const renderItem = ({ item }: { item: Sale }) => (
-    <View style={styles.card}>
+    <TouchableOpacity 
+      style={styles.card}
+      onPress={() => router.push(`/(tabs)/sales/edit?id=${item.id}`)}
+    >
       <View style={styles.cardLeft}>
         <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
         <Text style={styles.desc}>{item.description || 'Sale'}</Text>
@@ -42,7 +45,7 @@ export default function SalesScreen() {
       <View style={styles.cardRight}>
         <Text style={styles.amount}>৳{item.amount.toFixed(2)}</Text>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (

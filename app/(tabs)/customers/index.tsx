@@ -45,7 +45,7 @@ export default function CustomersScreen() {
       </View>
       <View>
         <Text style={[styles.balance, { color: item.balance > 0 ? '#e53935' : '#43a047' }]}>
-          {item.balance > 0 ? \`Due: ৳\${item.balance.toFixed(2)}\` : \`Adv: ৳\${Math.abs(item.balance).toFixed(2)}\`}
+          {item.balance > 0 ? `Due: ৳${item.balance.toFixed(2)}` : `Adv: ৳${Math.abs(item.balance).toFixed(2)}`}
         </Text>
       </View>
     </TouchableOpacity>

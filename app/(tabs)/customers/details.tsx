@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
-import { View, Text, StyleSheet, FlatList, ActivityIndicator } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from "react-native";
+import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getCustomerLedger, LedgerEntry, calculateCustomerBalance } from "../../../services/baki";
 import { getCustomer } from "../../../database/sqlite/repositories/customers";
@@ -34,10 +34,12 @@ export default function CustomerDetailsScreen() {
     }
   }, [db, id]);
 
-  // Load once, or you can use useFocusEffect if we want real-time updates when coming back from a sale
-  useState(() => {
-    fetchData();
-  });
+  // Reload data when screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      fetchData();
+    }, [fetchData])
+  );
 
   const renderItem = ({ item }: { item: LedgerEntry }) => {
     const isDebit = item.type === 'sale';
@@ -72,6 +74,12 @@ export default function CustomerDetailsScreen() {
         <Text style={[styles.balance, { color: balance > 0 ? '#e53935' : '#43a047' }]}>
           {balance > 0 ? `Current Baki: ৳${balance.toFixed(2)}` : `Advance: ৳${Math.abs(balance).toFixed(2)}`}
         </Text>
+        <TouchableOpacity 
+          style={styles.editButton} 
+          onPress={() => router.push(`/(tabs)/customers/edit?id=${customer.id}`)}
+        >
+          <Text style={styles.editButtonText}>Edit Customer</Text>
+        </TouchableOpacity>
       </View>
 
       <Text style={styles.sectionTitle}>Ledger</Text>
@@ -111,6 +119,17 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     marginTop: 10,
+  },
+  editButton: {
+    marginTop: 15,
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    backgroundColor: '#1976d2',
+    borderRadius: 5,
+  },
+  editButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
   },
   sectionTitle: {
     fontSize: 18,
