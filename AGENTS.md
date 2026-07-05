@@ -1,468 +1,253 @@
-# AGENTS.md — Baki Rx Ledger
+# AGENTS.md — bakirx
 
-**Single source of truth for AI agents. Read in full before changes.**
+This file is the source of truth for AI coding agents (Claude Code, Cursor, etc.) working on this repo. Read this before generating or modifying code. It documents the folder structure, the data model, the sync architecture, the business logic, and the screen-by-screen responsibilities.
 
 ---
 
-## 1. Project Identity
+## 1. Project Overview
 
-- **App Name:** Baki Rx Ledger
-- **Type:** Multi-tenant, local-first SaaS
-- **Platform:** Android (React Native / Expo SDK)
-- **Domain:** Pharmacy credit (baki/due) management across multiple branch users
-- **Core Constraint:** The app must function 100% offline. The internet is optional, never a dependency.
+**bakirx** is an offline-first mobile app (Expo / React Native) for pharmacies to track customer **baki** — running credit/due balances. Pharmacy staff record two independent kinds of transactions against a customer:
+
+- **Sales** — a debit. The customer owes the pharmacy this amount.
+- **Collections** — a credit. The customer paid the pharmacy this amount.
+
+There is **no foreign key or join between `sales` and `collections`** — they are deliberately independent ledgers. A customer's outstanding balance is *derived*, never stored.
+
+The app must work fully offline (no network required to record a sale, add a customer, or take a payment) and reconcile with a shared Supabase backend when connectivity is available.
 
 ---
 
 ## 2. Tech Stack
 
-| Layer                 | Technology                                               |
-| --------------------- | -------------------------------------------------------- |
-| **Framework**         | React Native (Expo SDK, targeting Android)               |
-| **Local DB**          | `expo-sqlite` (Primary execution layer)                  |
-| **Cloud DB**          | Supabase (PostgreSQL)                                    |
-| **Auth**              | Local Bcrypt (Offline) — Supabase anon key for sync only |
-| **Network Detection** | `@react-native-community/netinfo`                        |
-| **HTTP Client**       | Supabase JS SDK — Swappable with native `fetch`/`axios`  |
-| **State Management**  | Zustand (Global persistence core)                        |
-| **Navigation**        | React Navigation v6 (Stack + Drawer + Bottom Tab)        |
+- **Client:** Expo (React Native), file-based routing (`app/` = Expo Router)
+- **Local storage:** SQLite (via `expo-sqlite`), schema in `database/sqlite/schema.ts`
+- **Remote backend:** Supabase (Postgres + Auth + RLS)
+- **Sync model:** Pull → Merge → Push, Last-Write-Wins (LWW) conflict resolution
 
 ---
 
-## 3. Repository Structure
+## 3. Folder Structure
 
-Aligned with official [Expo Folder Structure Best Practices](https://expo.dev/blog/expo-app-folder-structure-best-practices):
-
-```text
-/
-├── src/
-│   ├── app/                    # Expo Router minimal entry points ONLY
-│   │   ├── _layout.tsx         # Root layout (Auth guarding & primary navigation wrapper)
-│   │   ├── index.tsx           # Imports and returns Home screen
-│   │   ├── login.tsx           # Imports and returns Login screen
-│   │   ├── entry.tsx           # Imports and returns Entry screen
-│   │   ├── report.tsx          # Imports and returns Report screen
-│   │   └── tenant-sync.tsx     # Imports and returns Tenant Sync screen
-│   ├── screens/                # UI Screens (isolates components from router)
-│   │   ├── home/
-│   │   │   ├── index.tsx
-│   │   │   └── components/     # Home-specific colocated components
-│   │   ├── login/
-│   │   │   └── index.tsx
-│   │   ├── entry/
-│   │   │   └── index.tsx
-│   │   ├── report/
-│   │   │   └── index.tsx
-│   │   ├── customer-ledger/
-│   │   │   └── index.tsx
-│   │   └── tenant-sync/
-│   │       └── index.tsx
-│   ├── components/             # Reusable global UI components
-│   │   ├── AddCustomerDrawer.tsx
-│   │   ├── CustomerSearchDropdown.tsx
-│   │   └── SyncStatusBadge.tsx
-│   ├── db/
-│   │   ├── schema.ts           # SQLite schema generation scripts
-│   │   ├── migrations/         # Upward/Downward version tracking files
-│   │   └── queries/            # Isolated database statement wrappers
-│   ├── sync/
-│   │   └── SyncEngine.ts       # Non-blocking state replication worker
-│   ├── store/
-│   │   ├── authStore.ts        # Session data: token, user_id, store_id, tenant_id
-│   │   └── syncStore.ts        # Performance state: metrics, timing, item counts
-│   ├── services/
-│   │   └── cloudAdapter.ts     # Abstraction barrier separating Supabase SDK
-│   └── constants/
-│       └── theme.ts            # Layout parameters and style palette tokens
-├── .env                        # Non-committed environment config values
-├── .env.example                # Safe version tracking template indicators
-├── package.json
-└── AGENTS.md                   # This instruction file
 ```
+bakirx/
+├── app/                          # Expo Router file-based routes (screens)
+│   ├── _layout.tsx               # Root layout: auth gate, global providers (DB, sync context)
+│   ├── index.tsx                 # Entry redirect → (tabs) if authed, (auth)/login if not
+│   ├── (auth)/
+│   │   └── login.tsx             # Supabase auth login
+│   └── (tabs)/
+│       ├── _layout.tsx           # Bottom tab navigator
+│       ├── dashboard/
+│       │   └── index.tsx         # Today's totals, top outstanding balances, sync status
+│       ├── customers/
+│       │   ├── index.tsx         # Customer list with computed baki balance per row
+│       │   ├── create.tsx        # New customer form
+│       │   ├── edit.tsx          # Edit customer form
+│       │   └── details.tsx       # Merged sales+collections ledger, running balance
+│       ├── sales/
+│       │   ├── index.tsx         # Sales list, filterable by customer/date
+│       │   ├── create.tsx        # New sale (debit) entry, optional customer / walk-in
+│       │   └── edit.tsx          # Edit an existing sale
+│       ├── collections/
+│       │   ├── index.tsx         # Collections list, filterable by customer/date
+│       │   └── create.tsx        # New payment (credit) entry — no edit screen, by design
+│       ├── reports/
+│       │   └── index.tsx         # Aggregate reporting across a date range
+│       └── sync/
+│           └── index.tsx         # Manual sync trigger, pending-write count, last-synced time
+├── components/                    # Shared, generic UI components (buttons, inputs, cards)
+├── features/                      # Domain-specific components, grouped by feature
+│   ├── auth/
+│   ├── customers/
+│   ├── sales/
+│   ├── collections/
+│   ├── reports/
+│   └── sync/
+├── database/
+│   ├── sqlite/
+│   │   ├── schema.ts              # CREATE TABLE statements (local SQLite schema)
+│   │   ├── migrations/            # Versioned local schema migrations
+│   │   └── repositories/          # CRUD + query access per table (customers, sales, collections)
+│   └── supabase/
+│       ├── client.ts              # Supabase client initialization
+│       ├── rpc.ts                 # Remote function calls (e.g. has_business_access)
+│       └── auth.ts                # Session/auth helpers, current business context
+├── sync/
+│   ├── queue.ts                    # Tracks pending local writes awaiting push
+│   ├── pull.ts                     # Fetches remote changes since last_sync_timestamp
+│   ├── push.ts                     # Pushes local dirty (sync_status != 'synced') rows to Supabase
+│   ├── merge.ts                    # Reconciles local vs remote rows, applies LWW
+│   └── sync-manager.ts             # Orchestrates the pull → merge → push cycle
+├── services/                       # Cross-cutting business logic (e.g. balance calculation)
+├── hooks/                          # Custom React hooks (useSync, useCustomerBalance, useAuth)
+├── utils/                          # Generic utility functions
+├── types/                          # Shared TypeScript types/interfaces
+└── constants/                      # App-wide constants
+```
+
+A few structural conventions worth preserving as the codebase grows:
+
+- **`app/` stays thin.** Route files should compose from `features/` and `hooks/`, not contain business logic or direct database calls themselves.
+- **`features/<domain>/` mirrors the route domains** (`customers`, `sales`, `collections`, `reports`, `sync`, `auth`) — when adding a new screen under an existing domain, its supporting components belong in the matching `features/` folder, not `components/`. `components/` is reserved for genuinely generic, cross-domain UI.
+- **`database/sqlite/repositories/` is the only layer allowed to run SQL.** Screens and features call repositories; repositories call `expo-sqlite`.
+- **`database/supabase/` is the only layer allowed to call Supabase directly.** The `sync/` layer is the only consumer of `database/supabase/*` — screens should never import from `database/supabase/` directly.
 
 ---
 
-## 4. Architecture: Local-First Hybrid
+## 4. Data Model
 
-### The Golden Rule
+### 4.1 Local — Expo SQLite (`database/sqlite/schema.ts`)
 
-**The UI never awaits a network response to render.** All application data reads target the local SQLite storage engine exclusively.
+| Table | Purpose | Notes |
+|---|---|---|
+| `sync_metadata` | One row per table, tracks `last_sync_timestamp` | Drives incremental pulls |
+| `businesses` | Read-only mirror of the tenant record | Never written to locally except by pull |
+| `customers` | Customer directory | Has `sync_status` |
+| `sales` | Debit ledger | Has `sync_status`, FK to `customers.id` |
+| `collections` | Credit ledger | Has `sync_status`, FK to `customers.id` |
 
-### Non-Blocking Write Cycle
+All IDs and dates are stored as `TEXT` (SQLite has no native UUID/timestamp type). `sync_status` is one of: `'created' | 'updated' | 'synced'` — this is the local equivalent of a dirty flag and is what `sync/push.ts` filters on.
 
-**Write Flow:**
+`business_id` is denormalized onto `customers`, `sales`, and `collections` locally, even though a single-business install will only ever have one `business_id` in the table — this keeps the local schema structurally identical to remote and makes multi-business support (e.g. staff working across pharmacies) a non-breaking future change.
 
-```
-User Action
-→ Write mutation directly to SQLite with is_dirty = 1
-→ Update visual interface states instantly (0ms network delay)
-→ SyncEngine background worker picks up rows marking active dirty flags
-→ Push delta payloads up to cloud environment targets
-→ On verified 200 OK receipt: flip target row is_dirty values back to 0
-```
+### 4.2 Remote — Supabase Postgres
 
-### Authentication & Multi-Store Flow
+| Table | Purpose | Notes |
+|---|---|---|
+| `profiles` | 1:1 with `auth.users`, created automatically via `handle_new_user()` trigger | `id` = `auth.users.id` |
+| `businesses` | The tenant record | `subscription_status` defaults to `'trialing'` |
+| `business_members` | Join table: which `profiles` belong to which `businesses`, with a `role` | `role ∈ {owner, admin, staff}` |
+| `customers` | Customer directory | `created_by` tracks the staff member who added them |
+| `sales` | Debit ledger | `customer_id` nullable — see §6.4 |
+| `collections` | Credit ledger | `customer_id` nullable — see §6.4 |
 
-All credential verification happens offline against local SQLite. The cloud is never consulted during login. Supabase is used only for background sync via the anon key — data isolation is enforced by explicit `store_id`/`tenant_id` filters in every query, not by RLS.
+Soft deletes only: every transactional table has `deleted_at`, and there are intentionally **no DELETE RLS policies**. Deleting a record client-side means setting `deleted_at = now()` and syncing that update, never issuing an actual `DELETE`.
 
-```plaintext
-Step 1: User selects Tenant from dropdown (populated from locally synced tenants)
-                         │
-                         ▼
-Step 2: User enters Mobile Number + Password/PIN
-                         │
-                         ▼
-             Query local SQLite users table:
-    SELECT * FROM users WHERE tenant_id = ? AND phone = ?
-                         │
-        ┌────────────────┴────────────────┐
-        ▼                                 ▼
-   [ ROW FOUND ]                   [ ROW NOT FOUND ]
-        │                                 │
-  Verify Password/PIN offline against     Show error: "Account not found
-  local password_hash (Bcrypt format)     for this tenant on this device."
-        │
-  ┌─────┴──────────────┐
-  ▼                    ▼
-[ MATCH ]         [ MISMATCH ] → Show "Incorrect Password" error
-  │
-  ▼
-Session Initialization:
-1. Read user.default_store_id as the primary active session
-2. Populate authStore:
-   {
-     tenant_id: user.tenant_id,
-     store_id:  user.default_store_id,
-     user_id:   user.id
-   }
-3. Direct UI routing to Home Dashboard immediately (0ms network delay)
-4. SyncEngine runs in background using the Supabase anon key
-```
+### 4.3 Local ↔ Remote field mapping
 
-#### Multi-Store Session Flipping
-
-Because access configurations map through the local `user_stores` join table, users switch active branches inside application navigation drawers without triggering secondary logout actions. Overwriting `authStore.store_id` updates all localized transactional filters instantly.
-
-#### `SyncEngine.syncUsers()` Protocol
-
-```typescript
-async syncUsers(tenantId: string): Promise<void> {
-  const { users, userStores } = await cloudAdapter.pullTenantRoster(tenantId);
-  if (!users || users.length === 0) return;
-
-  await db.transaction(async (tx) => {
-    // Overwrite profile details unconditionally during bootstrap routines
-    await tx.upsertUsers(users);
-    await tx.clearAndRebuildUserStores(tenantId, userStores);
-  });
-
-  syncStore.setState({ lastUserSyncedAt: new Date().toISOString() });
-}
-```
-
-### Delta Math Tracking
-
-Never push computed summary values across network layers. Sync raw transactional entries independently:
-
-```json
-{ "entry_type": "sale", "total_amount": 1500 }
-{ "entry_type": "collection", "paid_amount": 500 }
-```
-
-Balances compute responsively inside local queries by aggregating matching delta paths.
+Field names match 1:1 between SQLite and Postgres, so repositories can serialize/deserialize without a translation layer, with two exceptions:
+- Postgres `amount` is `DECIMAL(12,2)`; SQLite `amount` is `REAL` — repositories must round/format consistently on both read and write to avoid float drift.
+- Postgres timestamps are `TIMESTAMPTZ`; SQLite stores them as ISO-8601 `TEXT`. Always write UTC ISO strings locally so string comparison for LWW stays correct.
 
 ---
 
-## 5. Database Schema
+## 5. Multi-Tenancy & Security (RLS)
 
-### 5a. SQLite (Local)
+Access control is entirely business-scoped via `public.has_business_access(business_id)`, a `SECURITY DEFINER` function checking `business_members`. Every table's RLS policies (`SELECT`/`INSERT`/`UPDATE`) call this helper — there is no per-row owner check beyond business membership, so any `staff`, `admin`, or `owner` on a business has equal read/write access to that business's customers, sales, and collections. Role (`owner`/`admin`/`staff`) is currently stored but **not yet enforced** by any RLS policy — if role-based restrictions (e.g. staff can't edit past sales) are needed, that logic must be added either as new RLS policies or in application code.
 
-```sql
-CREATE TABLE IF NOT EXISTS tenants (
-  id            TEXT PRIMARY KEY,   -- Cloud-matched UUID string identifier
-  business_name TEXT NOT NULL,
-  created_at    TEXT DEFAULT (datetime('now'))
-);
+There are no RLS policies on `business_members` for `INSERT`/`UPDATE`/`DELETE`, meaning a new member can only be added by a privileged/service-role process (e.g. a signup Edge Function), never directly by an authenticated client. **This is the mechanism that should back the tenant/business onboarding flow — see §11.**
 
-CREATE TABLE IF NOT EXISTS users (
-  id               TEXT PRIMARY KEY,
-  tenant_id        TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  phone            TEXT NOT NULL,
-  password_hash    TEXT NOT NULL,       -- Bcrypt hash synced from cloud public.users
-  default_store_id TEXT NOT NULL,
-  created_at       TEXT DEFAULT (datetime('now'))
-);
+---
 
-CREATE TABLE IF NOT EXISTS user_stores (
-  user_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  store_id  TEXT NOT NULL,
-  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, store_id)
-);
+## 6. Core Business Logic
 
-CREATE TABLE IF NOT EXISTS customers (
-  id          TEXT PRIMARY KEY,
-  store_id    TEXT NOT NULL,
-  name        TEXT NOT NULL,
-  phone       TEXT NOT NULL,
-  is_dirty    INTEGER DEFAULT 1,
-  created_at  TEXT DEFAULT (datetime('now')),
-  updated_at  TEXT DEFAULT (datetime('now'))
-);
+### 6.1 Baki (Outstanding Balance) Calculation
 
-CREATE TABLE IF NOT EXISTS ledger_entries (
-  id               TEXT PRIMARY KEY,
-  store_id         TEXT NOT NULL,
-  customer_id      TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-  entry_type       TEXT NOT NULL CHECK(entry_type IN ('sale','collection')),
-  total_amount     REAL NOT NULL,
-  paid_amount      REAL NOT NULL DEFAULT 0,
-  due_amount       REAL GENERATED ALWAYS AS (total_amount - paid_amount) VIRTUAL,
-  note             TEXT,
-  transaction_date TEXT NOT NULL,       -- User picked operational window (YYYY-MM-DD)
-  is_dirty         INTEGER DEFAULT 1,
-  created_at       TEXT DEFAULT (datetime('now')) -- Absolute structural machine log time
-);
+For a given customer:
 
-CREATE INDEX idx_users_lookup       ON users(tenant_id, phone);
-CREATE INDEX idx_user_stores_map    ON user_stores(user_id);
-CREATE INDEX idx_customers_branch   ON customers(store_id);
-CREATE INDEX idx_ledger_sync        ON ledger_entries(store_id, is_dirty);
-CREATE INDEX idx_ledger_timeline    ON ledger_entries(customer_id, transaction_date DESC);
+```
+balance = SUM(sales.amount WHERE customer_id = X AND deleted_at IS NULL)
+        − SUM(collections.amount WHERE customer_id = X AND deleted_at IS NULL)
 ```
 
-### 5b. Supabase (Cloud)
+- `balance > 0` → customer owes the pharmacy (baki).
+- `balance <= 0` → customer is settled or has a credit with the pharmacy.
 
-```sql
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+This must always be computed from the two independent tables at read time (locally, from SQLite, for offline support) — it is **not** a stored column anywhere. Any "customer list with balances" screen (`customers/index.tsx`) needs an aggregate query, not a table scan in JS, once the customer count grows.
 
-CREATE TABLE IF NOT EXISTS public.tenants (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  business_name TEXT NOT NULL,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+### 6.2 Sales Workflow (Debit Entry)
 
-CREATE TABLE IF NOT EXISTS public.stores (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id   UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
-  store_name  TEXT NOT NULL,
-  location    TEXT,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+1. Staff fills out `sales/create.tsx`, picking an existing customer or leaving it unset (walk-in — see §6.4).
+2. A new row is inserted **locally first**: `id` = client-generated UUID, `sync_status = 'created'`, `updated_at` = client's current time.
+3. The write is enqueued via `sync/queue.ts`.
+4. When sync runs, `sync/push.ts` sends all rows where `sync_status != 'synced'` to Supabase.
+5. On successful push, local `sync_status` flips to `'synced'`.
+6. Edits (`sales/edit.tsx`) follow the same path: local update sets `sync_status = 'updated'` and a fresh client `updated_at`.
 
-ALTER TABLE public.stores ENABLE ROW LEVEL SECURITY;
-CREATE POLICY stores_tenant_isolation ON public.stores
-  FOR SELECT USING (tenant_id = (auth.jwt() -> 'user_metadata' ->> 'tenant_id')::uuid);
+### 6.3 Collections Workflow (Payment Entry)
 
-CREATE TABLE IF NOT EXISTS public.users (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id        UUID NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
-  phone            TEXT NOT NULL,
-  password_hash    TEXT NOT NULL,
-  default_store_id UUID NOT NULL REFERENCES public.stores(id) ON DELETE RESTRICT,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT       unique_tenant_phone UNIQUE (tenant_id, phone)
-);
+Same create/sync flow as sales, with `payment_method` instead of `description`. Note there is **no `collections/edit.tsx`** in the route tree — by design, a recorded payment is not meant to be edited after the fact. Correcting a mistaken collection should be done as a soft delete (`deleted_at = now()`) plus a new corrected entry, preserving an audit trail. If an edit screen is added later, treat that as a deliberate policy change, not a missing screen.
 
-CREATE TABLE IF NOT EXISTS public.user_stores (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id     UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
-  store_id    UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT  unique_user_store UNIQUE (user_id, store_id)
-);
+### 6.4 Customer Workflow
 
-ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.user_stores ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY users_tenant_isolation ON public.users
-  FOR SELECT USING (tenant_id = (auth.jwt() -> 'user_metadata' ->> 'tenant_id')::uuid);
-
-CREATE POLICY user_stores_tenant_isolation ON public.user_stores
-  FOR SELECT USING (store_id IN (
-    SELECT id FROM public.stores WHERE tenant_id = (auth.jwt() -> 'user_metadata' ->> 'tenant_id')::uuid
-  ));
-
-CREATE TABLE IF NOT EXISTS public.customers (
-  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id    UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
-  name        TEXT NOT NULL,
-  phone       TEXT NOT NULL,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY customers_store_isolation ON public.customers
-  USING (store_id = (auth.jwt() -> 'user_metadata' ->> 'store_id')::uuid);
-
-CREATE TABLE IF NOT EXISTS public.ledger_entries (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  store_id         UUID NOT NULL REFERENCES public.stores(id) ON DELETE CASCADE,
-  customer_id      UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
-  entry_type       TEXT NOT NULL CHECK (entry_type IN ('sale', 'collection')),
-  total_amount     NUMERIC(12, 2) NOT NULL,
-  paid_amount      NUMERIC(12, 2) NOT NULL DEFAULT 0,
-  note             TEXT,
-  transaction_date DATE NOT NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-ALTER TABLE public.ledger_entries ENABLE ROW LEVEL SECURITY;
-CREATE POLICY ledger_store_isolation ON public.ledger_entries
-  USING (store_id = (auth.jwt() -> 'user_metadata' ->> 'store_id')::uuid);
-
--- Users are managed directly in public.users (no auth.users dependency).
--- Insert users via admin scripts or a dedicated onboarding API.
--- Passwords must be pre-hashed with bcrypt before inserting:
---   INSERT INTO public.users (tenant_id, phone, password_hash, default_store_id)
---   VALUES (..., ..., '$2b$10$...bcrypt_hash...', ...);
-```
+- `customers/create.tsx` / `customers/edit.tsx`: standard local-first CRUD, same `sync_status` mechanics as above.
+- `customers/details.tsx`: shows a customer's combined ledger — sales and collections merged into one chronological feed with a running balance — plus the current baki total from §6.1.
+- **Walk-in transactions:** `customer_id` is nullable on both `sales` and `collections`, so a sale or payment can be recorded without attaching it to a customer record. These won't appear on any customer's baki ledger and should be visually distinguished (e.g. "Walk-in") in `sales/index.tsx` and `collections/index.tsx`.
 
 ---
 
-## 6. Cloud Adapter (API Boundary)
+## 7. Sync Architecture (Pull → Merge → Push)
 
-**File:** `@/services/cloudAdapter.ts`
+Orchestrated by `sync/sync-manager.ts`, which runs the three phases in order on demand (manual trigger from `sync/index.tsx`) and, per prior architectural decisions for this app, as a lazy fallback rather than automatically on login.
 
-Structural Rule: No file outside this module may reference the Supabase client or call `supabase.*` directly.
-Payload Interception: All network transport is managed inside this layer. Swapping to a custom VM backend only requires changes here.
+### 7.1 `sync/queue.ts`
+Maintains the set of pending local writes. Every local insert/update to `customers`, `sales`, or `collections` should register here (in practice, this can just mean "rows where `sync_status != 'synced'`" rather than a separate queue table — confirm which pattern the repositories use before adding new write paths).
 
-A single anon-key Supabase client is used for all operations. Data isolation is enforced by explicit `store_id`/`tenant_id` filters in every query — not by RLS.
+### 7.2 `sync/pull.ts`
+For each syncable table, reads `sync_metadata.last_sync_timestamp` and fetches remote rows with `updated_at > last_sync_timestamp` (including soft-deleted rows, so local deletions can be applied). Updates `sync_metadata` after a successful pull.
 
-```typescript
-// Pseudo
-cloudAdapter.pullTenants(); // fetch all tenants (bootstrap)
-cloudAdapter.findTenantByName(name); // fetch tenant details by exact or partial name match online
-cloudAdapter.pullTenantRoster(tenantId); // fetch users + user_stores for tenant
-cloudAdapter.upsertCustomers(rows); // push dirty customers
-cloudAdapter.upsertLedgerEntries(rows); // push dirty ledger entries
-cloudAdapter.pullLedgerSince(storeId, since); // delta pull ledger
-cloudAdapter.pullCustomersSince(storeId, since); // delta pull customers
-```
+### 7.3 `sync/merge.ts`
+Reconciles pulled remote rows against local rows sharing the same `id`. This is where Last-Write-Wins is applied — see §7.6.
 
----
+### 7.4 `sync/push.ts`
+Sends all local rows with `sync_status != 'synced'` to Supabase (upsert semantics keyed on `id`). On success, marks them `'synced'` locally.
 
-## 7. App Screens & Component Contracts
+### 7.5 `sync/sync-manager.ts`
+Runs pull → merge → push as a single cycle, surfaces progress/errors to `sync/index.tsx`, and updates whatever "last synced at" indicator the UI shows.
 
-7a. Login Screen — (auth)/login.tsx
-Provides sequential organizational scope gating to credential fields.
-Tenant Selector Dropdown: Pulls local tenants metadata records to display brand groups. Gated input fields block activity until this contains a target ID value.
-Mobile Input: Targets specific country number parsing boundaries. Matches keyboardType="phone-pad".
-Password Input: Uses masked security input fields (secureTextEntry). Evaluates plain strings against Bcrypt values matching the local SQLite device records cache instantly.
+### 7.6 Conflict Resolution — Last-Write-Wins
 
-7b. Home / Dashboard — (tabs)/index.tsx
-Displays aggregations derived from raw transactional items inside local records: SUM(total_amount) - SUM(paid_amount).
-Renders the "Top 20 Defaulters" list responsively by joining tables locally.
-
-7c. Transaction Entry Sheet — (tabs)/entry.tsx
-Implements CustomerSearchDropdown querying local data via parameterized filters, with input entries debounced by 300ms.
-Displays responsive due amounts using calculated fields: due = totalBill - paidAmount.
-
-7d. Report Filter Matrix — (tabs)/report.tsx
-Implements scrolling list managers handling multi-axis sorting matrices (Date Range, Customer filter, Entry Types).
-Interrogates transactional dates (transaction_date) for business visualization logic while ignoring system creation sync timestamps.
-
-7e. Tenant Sync Screen — tenant-sync.tsx
-Allows online search of business/tenant names. Fetches database roster, stores, and customers for the matched tenant, saving them locally to SQLite for subsequent offline authentication and use.
-
-**AddCustomerDrawer:** Bottom sheet, name + phone, insert with `is_dirty=1`.
+When the same record has both a local unsynced change and a newer remote change, `merge.ts` should keep whichever row has the later `updated_at`. **This only works if `updated_at` is trustworthy as a client-set timestamp end-to-end** — see the open issue in §11 before relying on this in production.
 
 ---
 
-## 8. Design System
+## 8. Screens
 
-```typescript
-// @/constants/theme.ts
-colors: {
-  primary: '#218868',         // Green (buttons, positive)
-  danger: '#D92D20',          // Red (due balance, errors ONLY)
-  background: '#F8FAFC',
-  surface: '#FFFFFF',
-  border: '#E2E8F0',
-  textPrimary: '#0F172A',
-  textSecondary: '#64748B',
-}
-spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }
-radius: { sm: 6, md: 10, lg: 14, xl: 20 }
-```
-
-**Rules:** 48px min tap targets. `keyboardType="numeric"` for amounts, `"phone-pad"` for phones. Due in red only. Collection in green only.
-
----
-
-## 9. Environment Variables
-
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://...
-EXPO_PUBLIC_SUPABASE_KEY=...   # Anon (public) key only — never service role
-EXPO_PUBLIC_API_MODE=supabase  # Switch to 'custom' for VM migration
-```
-
-All client vars must have `EXPO_PUBLIC_` prefix.
+| Route | Responsibility |
+|---|---|
+| `app/_layout.tsx` | Root layout: auth gate, global providers (DB, sync context) |
+| `app/index.tsx` | Entry redirect → `(tabs)` if authenticated, `(auth)/login` if not |
+| `(auth)/login.tsx` | Supabase auth login |
+| `(tabs)/_layout.tsx` | Bottom tab navigator: Dashboard, Customers, Sales, Collections, Reports, Sync |
+| `dashboard/index.tsx` | At-a-glance: today's sales/collections totals, top outstanding balances, sync status |
+| `customers/index.tsx` | Customer list with computed baki balance per row (§6.1), search |
+| `customers/create.tsx` | New customer form |
+| `customers/edit.tsx` | Edit customer form |
+| `customers/details.tsx` | Single customer: merged sales+collections ledger, running balance, current baki |
+| `sales/index.tsx` | Sales list, filterable by customer/date |
+| `sales/create.tsx` | New sale (debit) entry, optional customer, walk-in support |
+| `sales/edit.tsx` | Edit an existing sale |
+| `collections/index.tsx` | Collections list, filterable by customer/date |
+| `collections/create.tsx` | New payment (credit) entry — no corresponding edit screen, see §6.3 |
+| `reports/index.tsx` | Aggregate reporting: totals over a date range, outstanding baki summary across customers |
+| `sync/index.tsx` | Manual sync trigger, pending-write count, last-synced timestamp, error surface |
 
 ---
 
-## 10. Multi-Tenancy
+## 9. Auth Flow
 
-- Every query on `customers`/`ledger_entries`: include `WHERE store_id = ?` from `authStore.storeId`
-- Never hardcode `store_id`, `tenant_id`, branch names
-- Cloud: RLS enforces isolation via JWT claims
-- A user cannot read other branches unless granted via `user_stores`
-
----
-
-## 11. UUID Generation
-
-```typescript
-import * as Crypto from "expo-crypto";
-const id = Crypto.randomUUID(); // For client-generated records
-```
+1. User signs in via `(auth)/login.tsx` using Supabase Auth.
+2. `handle_new_user()` trigger auto-creates a matching `public.profiles` row on first signup.
+3. Business membership (which `business_id` this user can access) comes from `business_members` — a user with no membership row has access to nothing under RLS. Provisioning that first membership row is not yet defined in this codebase (see §11).
+4. Local SQLite is scoped to whatever `business_id` the authenticated session resolves to; `database/supabase/auth.ts` should expose the current session/business context to the rest of the app.
 
 ---
 
-## 12. Sync Conflict Resolution
+## 10. Conventions & Non-Negotiable Rules
 
-**Append-only ledger** — no updates/deletes, only inserts.
-
-| Scenario                 | Resolution                                           |
-| ------------------------ | ---------------------------------------------------- |
-| Same record pushed twice | `ON CONFLICT DO NOTHING` by `id`                     |
-| Two devices offline      | Both valid; sync independently; balance recalculates |
-| Customer name edited     | `updated_at` timestamp wins (last-write-wins)        |
-| Network failure mid-sync | `is_dirty` stays 1; retry on next connectivity       |
-
----
-
-## 13. Future API VM Migration
-
-When switching to custom backend:
-
-- [ ] Endpoint `POST /auth/login` (phone, pin) → JWT with tenant_id, store_id
-- [ ] Endpoint `POST /ledger/batch` (array of entries)
-- [ ] Endpoint `GET /ledger?store_id=&since=` (delta pull)
-- [ ] Endpoint `POST/GET /customers/batch`
-- [ ] Update **only** `cloudAdapter.ts`
-- [ ] No other files change
+- `sales` and `collections` are independent — never introduce a foreign key or join between them.
+- All writes go **local-first**. No screen should block on network access to save data.
+- `id` is always a client-generated UUID (v4), generated at creation time, not left for the server to assign — this is required for the local-first + LWW model to work.
+- Soft deletes only (`deleted_at`), never hard `DELETE`, on any synced table.
+- `business_id` must be present on every row of `customers`, `sales`, `collections` — RLS depends on it.
+- The `database/supabase/*` files are the only place that should talk to Supabase directly; screens and features should go through repositories (`database/sqlite/repositories/`) and the sync layer, not call Supabase directly.
+- Money fields: keep to 2 decimal places consistently between SQLite `REAL` and Postgres `DECIMAL(12,2)` — round at the repository boundary, not ad hoc in UI code.
 
 ---
 
-## 14. Agent Coding Rules
+## 11. Known Issues / Open Decisions
 
-1. **Offline first.** Every screen works without internet.
-2. **Never await network in render.** All reads from SQLite. Cloud = write-target only.
-3. **Parameterized SQL.** No string interpolation. Use `executeSqlAsync(sql, [params])`.
-4. **`store_id` mandatory** on every `customers`/`ledger_entries` query.
-5. **Never hardcode** `store_id`, `tenant_id`, branch names. Read from `authStore`.
-6. **Balance always computed.** Never store raw balance. Use `SUM(sale) - SUM(collection)` at query time.
-7. **`cloudAdapter.ts` = API boundary.** Never call `supabase` elsewhere.
-8. **Drawers don't block.** Close in-place, refresh parent list.
-9. **Customer search:** debounce 300ms, paginate 20 rows.
-10. **`is_dirty = 1` on every local write** before function returns.
-11. **Terminal/User sync is login fallback.** Only sync if local lookup fails AND online. If offline + not found, error.
-12. **Never alter `created_at` for backdated transactions.** The `created_at` timestamp in both SQLite and Supabase must reflect real-world insertion time. Use the explicit `transaction_date` field for any custom, future, or backdated user selections. Cloud delta pulls rely entirely on chronological server-side `created_at` ordering.
-13. Expo Folder Structure Best Practices. The src/app directory is strictly reserved for routing. Do not create (tabs) or (auth) group folders, as they can cause routing layout conflicts. Build all screen UIs and colocate their sub-components safely inside src/screens/, and simply import/export them from the src/app/ router files.
-14. In src directory path ref '@'.
-15. Use `@react-native-community/datetimepicker` for all date picker inputs.
-16. Use React Native `TextInput` with custom styling for all search bar inputs.
-17. Use `lucide-react-native` for all icons in screens. Reference: https://lucide.dev/guide/react-native
+- **`updated_at` trigger vs. client-authoritative LWW timestamp:** `handle_updated_at()` currently overwrites `updated_at = NOW()` on every Postgres `UPDATE`, which will clobber the client-set timestamp that `sync/merge.ts` needs for correct Last-Write-Wins resolution. Before relying on §7.6, decide whether to (a) drop `updated_at` from that trigger and let the client value pass through untouched, (b) split into a client-owned `updated_at` and a separate server-owned `synced_at`/`touched_at` column, or (c) confirm this schema intentionally moves away from client-authoritative timestamps and adjust the merge strategy accordingly.
+- **Business onboarding/provisioning:** there's no RLS path for a client to insert its own `business_members` row, and no schema/screen yet for creating a new `businesses` row on signup. This needs either a Supabase Edge Function (service-role) run on first login, or an explicit "create/join a business" screen — currently missing from the route tree.
+- **Role enforcement:** `business_members.role` exists but no RLS policy differentiates `owner`/`admin`/`staff` permissions yet — all members currently have identical access.
+- **Schema shape:** this version models tenancy as a flat `businesses` table rather than a `tenants` → `stores` → `terminals` hierarchy. If multi-store-per-tenant support is still a requirement, this schema will need revisiting before the onboarding flow is built.
