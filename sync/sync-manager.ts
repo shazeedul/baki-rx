@@ -2,12 +2,13 @@ import * as SQLite from 'expo-sqlite';
 import { pullChanges } from './pull';
 import { pushChanges } from './push';
 
-export const triggerSync = async (db: SQLite.SQLiteDatabase) => {
+export const triggerSync = async (db: SQLite.SQLiteDatabase): Promise<{ success: boolean; error?: string }> => {
   try {
     await pullChanges(db);
-    // await mergeChanges(db); // internal to pull usually or distinct step
     await pushChanges(db);
-  } catch (error) {
+    return { success: true };
+  } catch (error: any) {
     console.error('Sync failed', error);
+    return { success: false, error: error.message };
   }
 };
