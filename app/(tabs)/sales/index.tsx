@@ -1,11 +1,142 @@
-import { View, Text, Button } from "react-native";
-import { router } from "expo-router";
+import { useState, useCallback } from "react";
+import { View, Text, Button, FlatList, StyleSheet, ActivityIndicator } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useSQLiteContext } from "expo-sqlite";
+import { getSales } from "../../../database/sqlite/repositories/sales";
+import { Sale } from "../../../types";
 
 export default function SalesScreen() {
+  const db = useSQLiteContext();
+  const [sales, setSales] = useState<Sale[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchSales = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await getSales(db);
+      setSales(data);
+    } catch (error) {
+      console.error("Failed to load sales", error);
+    } finally {
+      setLoading(false);
+    }
+  }, [db]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchSales();
+    }, [fetchSales])
+  );
+
+  const renderItem = ({ item }: { item: Sale }) => (
+    <View style={styles.card}>
+      <View style={styles.cardLeft}>
+        <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
+        <Text style={styles.desc}>{item.description || 'Sale'}</Text>
+        {item.customer_id ? (
+           <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
+        ) : (
+           <Text style={styles.walkIn}>Walk-in Customer</Text>
+        )}
+      </View>
+      <View style={styles.cardRight}>
+        <Text style={styles.amount}>৳{item.amount.toFixed(2)}</Text>
+      </View>
+    </View>
+  );
+
   return (
-    <View style={{ flex: 1, padding: 20 }}>
-      <Text>Sales Ledger</Text>
-      <Button title="Add Sale (Debit)" onPress={() => router.push('/(tabs)/sales/create')} />
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Sales (Debits)</Text>
+        <Button title="Add Sale" onPress={() => router.push('/(tabs)/sales/create')} />
+      </View>
+      
+      {loading ? (
+        <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
+      ) : (
+        <FlatList
+          data={sales}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={<Text style={styles.empty}>No sales recorded yet.</Text>}
+        />
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f5f5f5',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  title: {
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  list: {
+    padding: 15,
+  },
+  card: {
+    backgroundColor: '#fff',
+    padding: 15,
+    borderRadius: 8,
+    marginBottom: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  cardLeft: {
+    flex: 1,
+  },
+  date: {
+    fontSize: 12,
+    color: '#888',
+  },
+  desc: {
+    fontSize: 16,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  customerId: {
+    fontSize: 12,
+    color: '#555',
+    marginTop: 4,
+  },
+  walkIn: {
+    fontSize: 12,
+    color: '#e53935',
+    marginTop: 4,
+    fontWeight: 'bold',
+  },
+  cardRight: {
+    alignItems: 'flex-end',
+  },
+  amount: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#e53935',
+  },
+  empty: {
+    textAlign: 'center',
+    marginTop: 40,
+    fontSize: 16,
+    color: '#888',
+  }
+});

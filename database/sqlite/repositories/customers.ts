@@ -1,13 +1,53 @@
 import * as SQLite from 'expo-sqlite';
 import { Customer } from '../../../types';
+import { generateUUID } from '../../../utils/crypto';
 
 export const getCustomers = async (db: SQLite.SQLiteDatabase): Promise<Customer[]> => {
-  return await db.getAllAsync<Customer>('SELECT * FROM customers WHERE deleted_at IS NULL');
+  return await db.getAllAsync<Customer>('SELECT * FROM customers WHERE deleted_at IS NULL ORDER BY name ASC');
 };
 
-export const createCustomer = async (db: SQLite.SQLiteDatabase, customer: Customer) => {
+export const getCustomer = async (db: SQLite.SQLiteDatabase, id: string): Promise<Customer | null> => {
+  return await db.getFirstAsync<Customer>('SELECT * FROM customers WHERE id = ?', [id]);
+};
+
+export const createCustomer = async (
+  db: SQLite.SQLiteDatabase, 
+  data: Omit<Customer, 'id' | 'created_at' | 'updated_at' | 'deleted_at' | 'sync_status'>
+): Promise<string> => {
+  const id = generateUUID();
+  const now = new Date().toISOString();
+  
   await db.runAsync(
     'INSERT INTO customers (id, business_id, name, phone, address, created_by, created_at, updated_at, deleted_at, sync_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [customer.id, customer.business_id, customer.name, customer.phone, customer.address, customer.created_by, customer.created_at, customer.updated_at, customer.deleted_at, customer.sync_status]
+    [id, data.business_id, data.name, data.phone, data.address, data.created_by, now, now, null, 'created']
+  );
+  
+  return id;
+};
+
+export const updateCustomer = async (
+  db: SQLite.SQLiteDatabase,
+  id: string,
+  data: Partial<Omit<Customer, 'id' | 'business_id' | 'created_at' | 'created_by' | 'deleted_at'>>
+) => {
+  const now = new Date().toISOString();
+  // Simple approach for updating specific fields, in reality might want a dynamic query builder
+  await db.runAsync(
+    `UPDATE customers 
+     SET name = COALESCE(?, name), 
+         phone = COALESCE(?, phone), 
+         address = COALESCE(?, address), 
+         updated_at = ?, 
+         sync_status = 'updated' 
+     WHERE id = ?`,
+    [data.name || null, data.phone || null, data.address || null, now, id]
+  );
+};
+
+export const deleteCustomer = async (db: SQLite.SQLiteDatabase, id: string) => {
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `UPDATE customers SET deleted_at = ?, updated_at = ?, sync_status = 'updated' WHERE id = ?`,
+    [now, now, id]
   );
 };
