@@ -1,5 +1,5 @@
-import { useState, useCallback } from "react";
-import { View, Text, Button, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
+import { useState, useCallback, useMemo } from "react";
+import { View, Text, Button, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getCustomersWithBalances } from "../../../services/baki";
@@ -15,6 +15,7 @@ export default function CustomersScreen() {
   const db = useSQLiteContext();
   const [customers, setCustomers] = useState<CustomerWithBalance[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true);
@@ -51,18 +52,41 @@ export default function CustomersScreen() {
     </TouchableOpacity>
   );
 
+  const filteredCustomers = useMemo(() => {
+    let result = customers;
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(c => 
+        c.name.toLowerCase().includes(query) || 
+        (c.phone && c.phone.includes(query))
+      );
+    }
+    return result.slice(0, 20); // Limit to last 20 items (or first 20 in this case)
+  }, [customers, searchQuery]);
+
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Customers</Text>
-        <Button title="Add New" onPress={() => router.push('/(tabs)/customers/create')} />
+      <View style={styles.searchContainer}>
+        <View style={styles.searchInputWrapper}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search customer name/number..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery("")} style={styles.clearButton}>
+              <Text style={styles.clearButtonText}>✕</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
       
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
       ) : (
         <FlatList
-          data={customers}
+          data={filteredCustomers}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.list}
@@ -77,6 +101,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f5f5f5',
+  },
+  searchContainer: {
+    padding: 15,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e0e0e0',
+  },
+  searchInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f0f0',
+    borderRadius: 8,
+  },
+  searchInput: {
+    flex: 1,
+    padding: 10,
+    fontSize: 16,
+  },
+  clearButton: {
+    padding: 10,
+  },
+  clearButtonText: {
+    color: '#888',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   header: {
     flexDirection: 'row',

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert, Switch } from "react-native";
+import { View, Text, TextInput, Button, StyleSheet, Alert, Switch, TouchableOpacity } from "react-native";
+import { Dropdown } from 'react-native-element-dropdown';
 import { router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { createSale } from "../../../database/sqlite/repositories/sales";
@@ -17,6 +18,7 @@ export default function CreateSaleScreen() {
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dropdownSearch, setDropdownSearch] = useState("");
 
   useEffect(() => {
     getCustomers(db).then(setCustomers).catch(console.error);
@@ -61,19 +63,36 @@ export default function CreateSaleScreen() {
       {!isWalkIn && (
         <View style={{ marginBottom: 15 }}>
           <Text style={styles.label}>Select Customer</Text>
-          <View style={styles.pickerContainer}>
-            {/* Minimal fallback since @react-native-picker/picker isn't necessarily installed by default, 
-                Wait, Expo might not have Picker by default, if it crashes we might need to install it.
-                I will just render a text input for ID for now, or assume it's installed. Let's use simple Picker if installed or gracefully fallback. 
-                Wait, I didn't install @react-native-picker/picker, I'll just use a TextInput for customerId for now to be safe, or just provide a placeholder.
-            */}
-             <TextInput 
-                style={styles.input}
-                value={customerId}
-                onChangeText={setCustomerId}
-                placeholder="Enter Customer ID (or use Walk-in)"
-             />
-             <Text style={{fontSize: 12, color: 'gray'}}>Hint: You can find ID in Customer details.</Text>
+          <View style={styles.dropdownContainer}>
+            <Dropdown
+              style={styles.dropdown}
+              data={customers.map(c => ({ label: `${c.name} ${c.phone ? `(${c.phone})` : ''}`, value: c.id }))}
+              search
+              searchPlaceholder="Search customer..."
+              labelField="label"
+              valueField="value"
+              placeholder="Select Customer"
+              value={customerId}
+              onChange={item => setCustomerId(item.value)}
+              renderInputSearch={(onSearch) => (
+                <View style={styles.dropdownSearchWrapper}>
+                  <TextInput
+                    style={styles.dropdownSearchInput}
+                    placeholder="Search customer..."
+                    value={dropdownSearch}
+                    onChangeText={(text) => {
+                      setDropdownSearch(text);
+                      onSearch(text);
+                    }}
+                  />
+                  {dropdownSearch.length > 0 && (
+                    <TouchableOpacity onPress={() => { setDropdownSearch(''); onSearch(''); }} style={styles.clearButton}>
+                      <Text style={styles.clearButtonText}>✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            />
           </View>
         </View>
       )}
@@ -133,10 +152,38 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginBottom: 15,
   },
-  pickerContainer: {
-    borderWidth: 1,
+  dropdownContainer: {
+    marginBottom: 15,
+  },
+  dropdown: {
+    height: 50,
     borderColor: '#ccc',
+    borderWidth: 1,
     borderRadius: 5,
+    paddingHorizontal: 12,
+  },
+  dropdownSearchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#ccc',
+    paddingHorizontal: 10,
+    margin: 10,
+    borderRadius: 5,
+    backgroundColor: '#f9f9f9',
+  },
+  dropdownSearchInput: {
+    flex: 1,
+    height: 40,
+    fontSize: 16,
+  },
+  clearButton: {
+    padding: 10,
+  },
+  clearButtonText: {
+    color: '#888',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   actions: {
     flexDirection: 'row',
