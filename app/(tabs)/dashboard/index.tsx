@@ -50,7 +50,7 @@ export default function DashboardScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Today's Totals</Text>
+        <Text style={styles.cardTitle}>Today&apos;s Totals</Text>
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Sales</Text>

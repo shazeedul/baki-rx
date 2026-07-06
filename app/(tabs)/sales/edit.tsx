@@ -5,13 +5,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getSale, updateSale, deleteSale } from "../../../database/sqlite/repositories/sales";
 import { getCustomers } from "../../../database/sqlite/repositories/customers";
-import { useAuth } from "../../../hooks/useAuth";
 import { Customer } from "../../../types";
 
 export default function EditSaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
-  const { businessId } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState<Customer[]>([]);
