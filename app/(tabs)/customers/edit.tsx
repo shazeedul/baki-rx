@@ -3,12 +3,10 @@ import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator } f
 import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getCustomer, updateCustomer, deleteCustomer } from "../../../database/sqlite/repositories/customers";
-import { useAuth } from "../../../hooks/useAuth";
 
 export default function EditCustomerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
-  const { session, businessId } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");

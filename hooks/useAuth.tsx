@@ -16,16 +16,48 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setIsLoading(false);
-      // TODO: Fetch businessId from business_members table once authenticated
+    const fetchBusinessId = async (currentSession: Session | null) => {
+      if (!currentSession) {
+        setBusinessId(null);
+        return;
+      }
+      
+      try {
+        const { data, error } = await supabase
+          .from('business_members')
+          .select('business_id')
+          .eq('profile_id', currentSession.user.id)
+          .limit(1)
+          .single();
+          
+        if (data && data.business_id) {
+          setBusinessId(data.business_id);
+        } else {
+          console.warn("User has no business assigned");
+          // Fallback business ID for local testing if needed
+          setBusinessId('local_demo_business');
+        }
+      } catch (err) {
+        console.error("Error fetching business_id", err);
+        setBusinessId('local_demo_business');
+      }
+    };
+
+    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
+      setSession(currentSession);
+      fetchBusinessId(currentSession).finally(() => {
+        setIsLoading(false);
+      });
     });
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      // TODO: Refetch businessId on change
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, currentSession) => {
+      setSession(currentSession);
+      fetchBusinessId(currentSession);
     });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   return (
