@@ -2,44 +2,47 @@ import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useFocusEffect, router } from "expo-router";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function DashboardScreen() {
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   const [todaySales, setTodaySales] = useState(0);
   const [todayCollections, setTodayCollections] = useState(0);
   const [topCustomers, setTopCustomers] = useState<{id: string, name: string, balance: number}[]>([]);
 
   const fetchDashboardData = useCallback(async () => {
+    if (!businessId) return;
     try {
       const today = new Date().toISOString().split('T')[0];
       
       const salesRes = await db.getFirstAsync<{ total: number }>(
-        `SELECT SUM(amount) as total FROM sales WHERE date >= ? AND deleted_at IS NULL`,
-        [today]
+        `SELECT SUM(amount) as total FROM sales WHERE date >= ? AND business_id = ? AND deleted_at IS NULL`,
+        [today, businessId]
       );
       setTodaySales(salesRes?.total || 0);
 
       const collRes = await db.getFirstAsync<{ total: number }>(
-        `SELECT SUM(amount) as total FROM collections WHERE date >= ? AND deleted_at IS NULL`,
-        [today]
+        `SELECT SUM(amount) as total FROM collections WHERE date >= ? AND business_id = ? AND deleted_at IS NULL`,
+        [today, businessId]
       );
       setTodayCollections(collRes?.total || 0);
 
       const top = await db.getAllAsync<{id: string, name: string, balance: number}>(`
         SELECT 
           c.id, c.name,
-          COALESCE((SELECT SUM(amount) FROM sales s WHERE s.customer_id = c.id AND s.deleted_at IS NULL), 0) -
-          COALESCE((SELECT SUM(amount) FROM collections col WHERE col.customer_id = c.id AND col.deleted_at IS NULL), 0) as balance
+          COALESCE((SELECT SUM(amount) FROM sales s WHERE s.customer_id = c.id AND s.business_id = c.business_id AND s.deleted_at IS NULL), 0) -
+          COALESCE((SELECT SUM(amount) FROM collections col WHERE col.customer_id = c.id AND col.business_id = c.business_id AND col.deleted_at IS NULL), 0) as balance
         FROM customers c
-        WHERE c.deleted_at IS NULL
+        WHERE c.business_id = ? AND c.deleted_at IS NULL
         ORDER BY balance DESC
         LIMIT 5
-      `);
+      `, [businessId]);
       setTopCustomers(top.filter(c => c.balance > 0));
     } catch (error) {
       console.error(error);
     }
-  }, [db]);
+  }, [db, businessId]);
 
   useFocusEffect(
     useCallback(() => {

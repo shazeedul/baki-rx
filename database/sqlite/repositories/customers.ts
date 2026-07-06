@@ -2,12 +2,12 @@ import * as SQLite from 'expo-sqlite';
 import { Customer } from '../../../types';
 import { generateUUID } from '../../../utils/crypto';
 
-export const getCustomers = async (db: SQLite.SQLiteDatabase): Promise<Customer[]> => {
-  return await db.getAllAsync<Customer>('SELECT * FROM customers WHERE deleted_at IS NULL ORDER BY name ASC');
+export const getCustomers = async (db: SQLite.SQLiteDatabase, businessId: string): Promise<Customer[]> => {
+  return await db.getAllAsync<Customer>('SELECT * FROM customers WHERE business_id = ? AND deleted_at IS NULL ORDER BY name ASC', [businessId]);
 };
 
-export const getCustomer = async (db: SQLite.SQLiteDatabase, id: string): Promise<Customer | null> => {
-  return await db.getFirstAsync<Customer>('SELECT * FROM customers WHERE id = ?', [id]);
+export const getCustomer = async (db: SQLite.SQLiteDatabase, id: string, businessId: string): Promise<Customer | null> => {
+  return await db.getFirstAsync<Customer>('SELECT * FROM customers WHERE id = ? AND business_id = ?', [id, businessId]);
 };
 
 export const createCustomer = async (

@@ -1,8 +1,9 @@
-import { useState, useCallback, useMemo } from "react";
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, TextInput } from "react-native";
+import { useAuth } from "@/hooks/useAuth";
+import { getCustomersWithBalances } from "@/services/baki";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { getCustomersWithBalances } from "../../../services/baki";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 type CustomerWithBalance = {
   id: string;
@@ -13,14 +14,16 @@ type CustomerWithBalance = {
 
 export default function CustomersScreen() {
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   const [customers, setCustomers] = useState<CustomerWithBalance[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
   const fetchCustomers = useCallback(async () => {
+    if (!businessId) return;
     setLoading(true);
     try {
-      const data = await getCustomersWithBalances(db);
+      const data = await getCustomersWithBalances(db, businessId);
       setCustomers(data as CustomerWithBalance[]);
     } catch (error) {
       console.error("Failed to load customers", error);
@@ -36,7 +39,7 @@ export default function CustomersScreen() {
   );
 
   const renderItem = ({ item }: { item: CustomerWithBalance }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.customerCard}
       onPress={() => router.push({ pathname: "/(tabs)/customers/details", params: { id: item.id } })}
     >
@@ -56,8 +59,8 @@ export default function CustomersScreen() {
     let result = customers;
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      result = result.filter(c => 
-        c.name.toLowerCase().includes(query) || 
+      result = result.filter(c =>
+        c.name.toLowerCase().includes(query) ||
         (c.phone && c.phone.includes(query))
       );
     }
@@ -81,7 +84,7 @@ export default function CustomersScreen() {
           )}
         </View>
       </View>
-      
+
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
       ) : (

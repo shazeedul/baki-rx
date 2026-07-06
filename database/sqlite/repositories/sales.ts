@@ -2,15 +2,15 @@ import * as SQLite from 'expo-sqlite';
 import { Sale } from '../../../types';
 import { generateUUID } from '../../../utils/crypto';
 
-export const getSales = async (db: SQLite.SQLiteDatabase, customerId?: string): Promise<Sale[]> => {
+export const getSales = async (db: SQLite.SQLiteDatabase, businessId: string, customerId?: string): Promise<Sale[]> => {
   if (customerId) {
-    return await db.getAllAsync<Sale>('SELECT * FROM sales WHERE customer_id = ? AND deleted_at IS NULL ORDER BY date DESC', [customerId]);
+    return await db.getAllAsync<Sale>('SELECT * FROM sales WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [customerId, businessId]);
   }
-  return await db.getAllAsync<Sale>('SELECT * FROM sales WHERE deleted_at IS NULL ORDER BY date DESC');
+  return await db.getAllAsync<Sale>('SELECT * FROM sales WHERE business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [businessId]);
 };
 
-export const getSale = async (db: SQLite.SQLiteDatabase, id: string): Promise<Sale | null> => {
-  return await db.getFirstAsync<Sale>('SELECT * FROM sales WHERE id = ?', [id]);
+export const getSale = async (db: SQLite.SQLiteDatabase, id: string, businessId: string): Promise<Sale | null> => {
+  return await db.getFirstAsync<Sale>('SELECT * FROM sales WHERE id = ? AND business_id = ?', [id, businessId]);
 };
 
 export const createSale = async (

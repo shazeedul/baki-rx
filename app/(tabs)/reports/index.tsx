@@ -2,19 +2,22 @@ import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useFocusEffect } from "expo-router";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function ReportsScreen() {
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   const [loading, setLoading] = useState(true);
   const [totalBaki, setTotalBaki] = useState(0);
   const [allTimeSales, setAllTimeSales] = useState(0);
   const [allTimeCollections, setAllTimeCollections] = useState(0);
 
   const fetchReports = useCallback(async () => {
+    if (!businessId) return;
     setLoading(true);
     try {
-      const salesRes = await db.getFirstAsync<{ total: number }>(`SELECT SUM(amount) as total FROM sales WHERE deleted_at IS NULL`);
-      const collRes = await db.getFirstAsync<{ total: number }>(`SELECT SUM(amount) as total FROM collections WHERE deleted_at IS NULL`);
+      const salesRes = await db.getFirstAsync<{ total: number }>(`SELECT SUM(amount) as total FROM sales WHERE business_id = ? AND deleted_at IS NULL`, [businessId]);
+      const collRes = await db.getFirstAsync<{ total: number }>(`SELECT SUM(amount) as total FROM collections WHERE business_id = ? AND deleted_at IS NULL`, [businessId]);
       
       const salesTotal = salesRes?.total || 0;
       const collTotal = collRes?.total || 0;
@@ -27,7 +30,7 @@ export default function ReportsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [db]);
+  }, [db, businessId]);
 
   useFocusEffect(
     useCallback(() => {

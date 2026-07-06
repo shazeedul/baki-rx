@@ -5,15 +5,19 @@ import { useSQLiteContext } from "expo-sqlite";
 import { getSales } from "../../../database/sqlite/repositories/sales";
 import { Sale } from "../../../types";
 
+import { useAuth } from "../../../hooks/useAuth";
+
 export default function SalesScreen() {
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   const [sales, setSales] = useState<Sale[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchSales = useCallback(async () => {
+    if (!businessId) return;
     setLoading(true);
     try {
-      const data = await getSales(db);
+      const data = await getSales(db, businessId);
       setSales(data);
     } catch (error) {
       console.error("Failed to load sales", error);

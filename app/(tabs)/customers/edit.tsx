@@ -3,10 +3,12 @@ import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator } f
 import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getCustomer, updateCustomer, deleteCustomer } from "../../../database/sqlite/repositories/customers";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function EditCustomerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -15,8 +17,8 @@ export default function EditCustomerScreen() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
-    getCustomer(db, id).then((customer) => {
+    if (!id || !businessId) return;
+    getCustomer(db, id, businessId).then((customer) => {
       if (customer) {
         setName(customer.name);
         setPhone(customer.phone || "");
@@ -31,7 +33,7 @@ export default function EditCustomerScreen() {
       Alert.alert("Error", "Failed to load customer");
       setLoading(false);
     });
-  }, [db, id]);
+  }, [db, id, businessId]);
 
   const handleSave = async () => {
     if (!name.trim()) {

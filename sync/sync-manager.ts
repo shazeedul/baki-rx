@@ -12,3 +12,13 @@ export const triggerSync = async (db: SQLite.SQLiteDatabase): Promise<{ success:
     return { success: false, error: error.message };
   }
 };
+
+export const triggerPull = async (db: SQLite.SQLiteDatabase, tables: string[]): Promise<{ success: boolean; error?: string }> => {
+  try {
+    await pullChanges(db, tables);
+    return { success: true };
+  } catch (error: any) {
+    console.error('Pull failed', error);
+    return { success: false, error: error.message };
+  }
+};

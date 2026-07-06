@@ -5,10 +5,12 @@ import { useSQLiteContext } from "expo-sqlite";
 import { getCustomerLedger, LedgerEntry, calculateCustomerBalance } from "../../../services/baki";
 import { getCustomer } from "../../../database/sqlite/repositories/customers";
 import { Customer } from "../../../types";
+import { useAuth } from "../../../hooks/useAuth";
 
 export default function CustomerDetailsScreen() {
-  const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
@@ -16,23 +18,23 @@ export default function CustomerDetailsScreen() {
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
-    if (!id || Array.isArray(id)) return;
+    if (!id || !businessId) return;
     setLoading(true);
     try {
-      const c = await getCustomer(db, id);
+      const c = await getCustomer(db, id, businessId);
       setCustomer(c);
       
-      const b = await calculateCustomerBalance(db, id);
+      const b = await calculateCustomerBalance(db, id, businessId);
       setBalance(b);
       
-      const l = await getCustomerLedger(db, id);
+      const l = await getCustomerLedger(db, id, businessId);
       setLedger(l);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [db, id]);
+  }, [db, id, businessId]);
 
   // Reload data when screen is focused
   useFocusEffect(

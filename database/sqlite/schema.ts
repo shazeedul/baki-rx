@@ -3,7 +3,7 @@ import * as SQLite from 'expo-sqlite';
 export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   // We use IF NOT EXISTS so it doesn't break if tables are already created.
   // In a real app, you'd use a migration system (e.g. drizzle or PRAGMA user_version)
-  
+
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS sync_metadata (
       table_name TEXT PRIMARY KEY,
