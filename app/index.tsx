@@ -3,7 +3,7 @@ import { useAuth } from "../hooks/useAuth";
 import { View, Text } from "react-native";
 
 export default function Index() {
-  const { session, isLoading } = useAuth();
+  const { session, businessId, availableBusinesses, isLoading } = useAuth();
   
   if (isLoading) {
     return (
@@ -13,9 +13,17 @@ export default function Index() {
     );
   }
 
-  if (session) {
-    return <Redirect href="/(tabs)/dashboard" />;
-  } else {
+  if (!session) {
     return <Redirect href="/(auth)/login" />;
   }
+
+  if (availableBusinesses.length === 0) {
+    return <Redirect href="/(auth)/onboarding" />;
+  }
+
+  if (!businessId) {
+    return <Redirect href="/(auth)/switcher" />;
+  }
+
+  return <Redirect href="/(tabs)/dashboard" />;
 }

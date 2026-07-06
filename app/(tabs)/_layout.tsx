@@ -1,5 +1,6 @@
-import { Tabs } from "expo-router";
-import { Home, Users, ShoppingCart, Banknote, BarChart, RefreshCw } from 'lucide-react-native';
+import { Tabs, router } from "expo-router";
+import { Home, Users, ShoppingCart, Banknote, BarChart, RefreshCw, User } from 'lucide-react-native';
+import { TouchableOpacity } from 'react-native';
 
 export default function TabsLayout() {
   return (
@@ -8,7 +9,15 @@ export default function TabsLayout() {
         name="dashboard/index" 
         options={{ 
           title: 'Dashboard',
-          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />
+          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+          headerRight: () => (
+            <TouchableOpacity 
+              onPress={() => router.push('/profile')} 
+              style={{ marginRight: 15 }}
+            >
+              <User color="#1976d2" size={24} />
+            </TouchableOpacity>
+          )
         }} 
       />
       <Tabs.Screen 

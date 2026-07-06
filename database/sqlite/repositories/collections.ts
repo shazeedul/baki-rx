@@ -2,11 +2,11 @@ import * as SQLite from 'expo-sqlite';
 import { Collection } from '../../../types';
 import { generateUUID } from '../../../utils/crypto';
 
-export const getCollections = async (db: SQLite.SQLiteDatabase, customerId?: string): Promise<Collection[]> => {
+export const getCollections = async (db: SQLite.SQLiteDatabase, businessId: string, customerId?: string): Promise<Collection[]> => {
   if (customerId) {
-    return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE customer_id = ? AND deleted_at IS NULL ORDER BY date DESC', [customerId]);
+    return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [customerId, businessId]);
   }
-  return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE deleted_at IS NULL ORDER BY date DESC');
+  return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [businessId]);
 };
 
 export const createCollection = async (

@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { View, Text, TextInput, Button, Alert, StyleSheet } from "react-native";
+import { supabase } from "@/database/supabase/client";
 import { router } from "expo-router";
-import { supabase } from "../../database/supabase/client";
+import { useState } from "react";
+import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -26,7 +26,7 @@ export default function LoginScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Login to BakiRx</Text>
-      
+
       <TextInput
         style={styles.input}
         placeholder="Email"
@@ -35,7 +35,7 @@ export default function LoginScreen() {
         autoCapitalize="none"
         keyboardType="email-address"
       />
-      
+
       <TextInput
         style={styles.input}
         placeholder="Password"
@@ -43,7 +43,7 @@ export default function LoginScreen() {
         onChangeText={setPassword}
         secureTextEntry
       />
-      
+
       <Button title={loading ? "Loading..." : "Login"} onPress={handleLogin} disabled={loading} />
     </View>
   );

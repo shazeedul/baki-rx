@@ -1,8 +1,8 @@
 import { useState, useCallback } from "react";
-import { View, Text, Button, StyleSheet, ActivityIndicator, Alert } from "react-native";
+import { View, Text, Button, StyleSheet, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useFocusEffect } from "expo-router";
-import { triggerSync } from "../../../sync/sync-manager";
+import { triggerSync, triggerPull } from "../../../sync/sync-manager";
 import { getPendingWrites } from "../../../sync/queue";
 
 export default function SyncScreen() {
@@ -34,8 +34,21 @@ export default function SyncScreen() {
     }
   };
 
+  const handleSpecificPull = async (table: string, title: string) => {
+    setSyncing(true);
+    const { success, error } = await triggerPull(db, [table]);
+    setSyncing(false);
+
+    if (success) {
+      Alert.alert("Pull Complete", `Successfully pulled latest ${title} from cloud.`);
+      fetchPending(); // Refresh state if any
+    } else {
+      Alert.alert("Pull Failed", error || `Could not pull ${title}.`);
+    }
+  };
+
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Data Synchronization</Text>
       
       <View style={styles.card}>
@@ -47,14 +60,24 @@ export default function SyncScreen() {
         {syncing ? (
           <ActivityIndicator size="large" color="#43a047" />
         ) : (
-          <Button title="Sync Now" onPress={handleSync} disabled={pendingCount === 0} />
+          <View style={{ width: '100%' }}>
+            <View style={{ marginBottom: 15 }}>
+              <Button title="Full Sync (Push & Pull)" onPress={handleSync} color="#1976d2" />
+            </View>
+            <Text style={styles.sectionTitle}>Specific Cloud Pulls</Text>
+            <View style={styles.specificActions}>
+              <View style={styles.specificBtn}><Button title="Pull Customers" onPress={() => handleSpecificPull('customers', 'Customers')} color="#555" /></View>
+              <View style={styles.specificBtn}><Button title="Pull Sales" onPress={() => handleSpecificPull('sales', 'Sales')} color="#555" /></View>
+              <View style={styles.specificBtn}><Button title="Pull Collections" onPress={() => handleSpecificPull('collections', 'Collections')} color="#555" /></View>
+            </View>
+          </View>
         )}
       </View>
       
       <Text style={styles.info}>
-        Syncing will pull the latest data from the cloud and upload your offline changes.
+        Full Sync will pull latest data from the cloud and upload your offline changes.
       </Text>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -95,13 +118,30 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   actionContainer: {
-    height: 50,
     width: '100%',
     marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginTop: 20,
+    marginBottom: 10,
+    textAlign: 'center',
+    color: '#333'
+  },
+  specificActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
+  specificBtn: {
+    width: '31%',
+    marginBottom: 10,
   },
   info: {
     textAlign: 'center',
     color: '#888',
     paddingHorizontal: 20,
+    marginTop: 20,
   }
 });

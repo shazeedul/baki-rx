@@ -5,11 +5,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { getSale, updateSale, deleteSale } from "../../../database/sqlite/repositories/sales";
 import { getCustomers } from "../../../database/sqlite/repositories/customers";
+import { useAuth } from "../../../hooks/useAuth";
 import { Customer } from "../../../types";
 
 export default function EditSaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -22,12 +24,13 @@ export default function EditSaleScreen() {
   const [dropdownSearch, setDropdownSearch] = useState("");
 
   useEffect(() => {
-    getCustomers(db).then(setCustomers).catch(console.error);
-  }, [db]);
+    if (!businessId) return;
+    getCustomers(db, businessId).then(setCustomers).catch(console.error);
+  }, [db, businessId]);
 
   useEffect(() => {
-    if (!id) return;
-    getSale(db, id).then((sale) => {
+    if (!id || !businessId) return;
+    getSale(db, id, businessId).then((sale) => {
       if (sale) {
         setAmount(sale.amount.toString());
         setDescription(sale.description || "");

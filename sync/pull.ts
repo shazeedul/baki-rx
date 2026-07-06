@@ -2,8 +2,8 @@ import * as SQLite from 'expo-sqlite';
 import { supabase } from '../database/supabase/client';
 import { applyLWW } from './merge';
 
-export const pullChanges = async (db: SQLite.SQLiteDatabase) => {
-  const tables = ['customers', 'sales', 'collections'];
+export const pullChanges = async (db: SQLite.SQLiteDatabase, targetTables?: string[]) => {
+  const tables = targetTables || ['customers', 'sales', 'collections'];
   
   for (const table of tables) {
     // 1. Get last sync timestamp

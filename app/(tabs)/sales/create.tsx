@@ -21,8 +21,9 @@ export default function CreateSaleScreen() {
   const [dropdownSearch, setDropdownSearch] = useState("");
 
   useEffect(() => {
-    getCustomers(db).then(setCustomers).catch(console.error);
-  }, [db]);
+    if (!businessId) return;
+    getCustomers(db, businessId).then(setCustomers).catch(console.error);
+  }, [db, businessId]);
 
   const handleSave = async () => {
     const numAmount = parseFloat(amount);

@@ -5,15 +5,19 @@ import { useSQLiteContext } from "expo-sqlite";
 import { getCollections } from "../../../database/sqlite/repositories/collections";
 import { Collection } from "../../../types";
 
+import { useAuth } from "../../../hooks/useAuth";
+
 export default function CollectionsScreen() {
   const db = useSQLiteContext();
+  const { businessId } = useAuth();
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchCollections = useCallback(async () => {
+    if (!businessId) return;
     setLoading(true);
     try {
-      const data = await getCollections(db);
+      const data = await getCollections(db, businessId);
       setCollections(data);
     } catch (error) {
       console.error("Failed to load collections", error);
