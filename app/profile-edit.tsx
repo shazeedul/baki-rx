@@ -3,8 +3,10 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { supabase } from "../database/supabase/client";
-import { useAuth } from "../hooks/useAuth";
+import { supabase } from "@/database/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function ProfileEditScreen() {
   const { session } = useAuth();
@@ -201,7 +203,8 @@ export default function ProfileEditScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+    <SafeAreaView style={styles.container}>
+    <ScrollView style={{flex: 1}} contentContainerStyle={styles.contentContainer}>
       <Text style={styles.title}>Edit Profile</Text>
 
       {/* Avatar Section */}
@@ -271,6 +274,7 @@ export default function ProfileEditScreen() {
         <Text style={styles.backText}>Cancel</Text>
       </TouchableOpacity>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 

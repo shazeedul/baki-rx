@@ -1,12 +1,12 @@
-import { router, useFocusEffect } from "expo-router";
+import { getCustomers } from "@/database/sqlite/repositories/customers";
+import { getSales } from "@/database/sqlite/repositories/sales";
+import { useAuth } from "@/hooks/useAuth";
+import { Sale } from "@/types";
+import { router, Stack, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Button, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { getSales } from "../../../database/sqlite/repositories/sales";
-import { getCustomers } from "../../../database/sqlite/repositories/customers";
-import { Sale } from "../../../types";
-
-import { useAuth } from "../../../hooks/useAuth";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function SalesScreen() {
   const db = useSQLiteContext();
@@ -21,10 +21,10 @@ export default function SalesScreen() {
     try {
       const data = await getSales(db, businessId);
       const custData = await getCustomers(db, businessId);
-      
+
       const custMap: Record<string, string> = {};
       custData.forEach(c => custMap[c.id] = c.name);
-      
+
       setCustomers(custMap);
       setSales(data);
     } catch (error) {
@@ -59,11 +59,15 @@ export default function SalesScreen() {
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Sales (Debits)</Text>
-        <Button title="Add Sale" onPress={() => router.push('/(tabs)/sales/create')} />
-      </View>
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{
+        title: 'Sale list',
+        headerRight: () => (
+          <View style={{ paddingRight: 15 }}>
+            <Button title="Add Sale" onPress={() => router.push('/(tabs)/sales/create')} />
+          </View>
+        ),
+      }} />
 
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
@@ -76,7 +80,7 @@ export default function SalesScreen() {
           ListEmptyComponent={<Text style={styles.empty}>No sales recorded yet.</Text>}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

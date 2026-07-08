@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, Alert, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
@@ -71,7 +72,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Profile Settings</Text>
 
       <View style={styles.avatarSection}>
@@ -109,7 +110,7 @@ export default function ProfileScreen() {
       <TouchableOpacity style={styles.backButton} onPress={() => router.navigate('/(tabs)/dashboard')}>
         <Text style={styles.backText}>← Back to Dashboard</Text>
       </TouchableOpacity>
-    </View>
+    </SafeAreaView>
   );
 }
 

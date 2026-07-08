@@ -2,8 +2,8 @@ import { useState, useCallback } from "react";
 import { View, Text, Button, StyleSheet, ActivityIndicator, Alert, ScrollView } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useFocusEffect } from "expo-router";
-import { triggerSync, triggerPull } from "../../../sync/sync-manager";
-import { getPendingWrites } from "../../../sync/queue";
+import { triggerSync, triggerPull } from "@/sync/sync-manager";
+import { getPendingWrites } from "@/sync/queue";
 
 export default function SyncScreen() {
   const db = useSQLiteContext();
@@ -130,12 +130,11 @@ const styles = StyleSheet.create({
     color: '#333'
   },
   specificActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
+    flexDirection: 'column',
+    width: '100%',
   },
   specificBtn: {
-    width: '31%',
+    width: '100%',
     marginBottom: 10,
   },
   info: {

@@ -1,12 +1,13 @@
+import { getCustomers } from "@/database/sqlite/repositories/customers";
+import { deleteSale, getSale, updateSale } from "@/database/sqlite/repositories/sales";
+import { useAuth } from "@/hooks/useAuth";
+import { Customer } from "@/types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Dropdown } from 'react-native-element-dropdown';
-import { getCustomers } from "../../../database/sqlite/repositories/customers";
-import { deleteSale, getSale, updateSale } from "../../../database/sqlite/repositories/sales";
-import { useAuth } from "../../../hooks/useAuth";
-import { Customer } from "../../../types";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function EditSaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -113,7 +114,7 @@ export default function EditSaleScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.walkInRow}>
         <Text style={styles.label}>Walk-in Customer?</Text>
         <Switch value={isWalkIn} onValueChange={setIsWalkIn} />
@@ -185,7 +186,7 @@ export default function EditSaleScreen() {
       <View style={styles.deleteAction}>
         <Button title="Delete Debit" color="#d32f2f" onPress={handleDelete} disabled={saving} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

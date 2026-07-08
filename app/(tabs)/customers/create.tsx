@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert } from "react-native";
+import { createCustomer } from "@/database/sqlite/repositories/customers";
+import { useAuth } from "@/hooks/useAuth";
 import { router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { createCustomer } from "../../../database/sqlite/repositories/customers";
-import { useAuth } from "../../../hooks/useAuth";
+import { useState } from "react";
+import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CreateCustomerScreen() {
   const db = useSQLiteContext();
   const { session, businessId } = useAuth();
-  
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
@@ -39,7 +40,7 @@ export default function CreateCustomerScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Text style={styles.label}>Name *</Text>
       <TextInput
         style={styles.input}
@@ -75,7 +76,7 @@ export default function CreateCustomerScreen() {
           <Button title={saving ? "Saving..." : "Save"} onPress={handleSave} disabled={saving} />
         </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
