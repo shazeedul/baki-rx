@@ -3,6 +3,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Button, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { getSales } from "../../../database/sqlite/repositories/sales";
+import { getCustomers } from "../../../database/sqlite/repositories/customers";
 import { Sale } from "../../../types";
 
 import { useAuth } from "../../../hooks/useAuth";
@@ -11,6 +12,7 @@ export default function SalesScreen() {
   const db = useSQLiteContext();
   const { businessId } = useAuth();
   const [sales, setSales] = useState<Sale[]>([]);
+  const [customers, setCustomers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   const fetchSales = useCallback(async () => {
@@ -18,6 +20,12 @@ export default function SalesScreen() {
     setLoading(true);
     try {
       const data = await getSales(db, businessId);
+      const custData = await getCustomers(db, businessId);
+      
+      const custMap: Record<string, string> = {};
+      custData.forEach(c => custMap[c.id] = c.name);
+      
+      setCustomers(custMap);
       setSales(data);
     } catch (error) {
       console.error("Failed to load sales", error);
@@ -38,13 +46,11 @@ export default function SalesScreen() {
       onPress={() => router.push(`/(tabs)/sales/edit?id=${item.id}`)}
     >
       <View style={styles.cardLeft}>
-        <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
-        <Text style={styles.desc}>{item.description || 'Sale'}</Text>
-        {item.customer_id ? (
-          <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
-        ) : (
-          <Text style={styles.walkIn}>Walk-in Customer</Text>
-        )}
+        <Text style={styles.date}>{new Date(item.sale_date).toLocaleDateString()}</Text>
+        <Text style={styles.customerName}>
+          {item.customer_id ? (customers[item.customer_id] || 'Unknown Customer') : 'Walk-in Customer'}
+        </Text>
+        <Text style={styles.desc}>{item.description || 'No description'}</Text>
       </View>
       <View style={styles.cardRight}>
         <Text style={styles.amount}>৳{item.amount.toFixed(2)}</Text>
@@ -117,20 +123,15 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   desc: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  customerId: {
-    fontSize: 12,
+    fontSize: 14,
     color: '#555',
     marginTop: 4,
   },
-  walkIn: {
-    fontSize: 12,
-    color: '#e53935',
-    marginTop: 4,
+  customerName: {
+    fontSize: 16,
     fontWeight: 'bold',
+    color: '#1976d2',
+    marginTop: 4,
   },
   cardRight: {
     alignItems: 'flex-end',

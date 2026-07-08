@@ -17,13 +17,13 @@ export default function DashboardScreen() {
       const today = new Date().toISOString().split('T')[0];
       
       const salesRes = await db.getFirstAsync<{ total: number }>(
-        `SELECT SUM(amount) as total FROM sales WHERE date >= ? AND business_id = ? AND deleted_at IS NULL`,
+        `SELECT SUM(amount) as total FROM sales WHERE sale_date >= ? AND business_id = ? AND deleted_at IS NULL`,
         [today, businessId]
       );
       setTodaySales(salesRes?.total || 0);
 
       const collRes = await db.getFirstAsync<{ total: number }>(
-        `SELECT SUM(amount) as total FROM collections WHERE date >= ? AND business_id = ? AND deleted_at IS NULL`,
+        `SELECT SUM(amount) as total FROM collections WHERE collection_date >= ? AND business_id = ? AND deleted_at IS NULL`,
         [today, businessId]
       );
       setTodayCollections(collRes?.total || 0);

@@ -118,8 +118,8 @@ All IDs and dates are stored as `TEXT` (SQLite has no native UUID/timestamp type
 | `businesses` | The tenant record | `subscription_status` defaults to `'trialing'` |
 | `business_members` | Join table: which `profiles` belong to which `businesses`, with a `role` | `role ∈ {owner, admin, staff}` |
 | `customers` | Customer directory | `created_by` tracks the staff member who added them |
-| `sales` | Debit ledger | `customer_id` nullable — see §6.4 |
-| `collections` | Credit ledger | `customer_id` nullable — see §6.4 |
+| `sales` | Debit ledger | `customer_id` nullable — see §6.4. Uses `sale_date` instead of generic `date`. |
+| `collections` | Credit ledger | `customer_id` nullable — see §6.4. Uses `collection_date` instead of generic `date`. |
 
 Soft deletes only: every transactional table has `deleted_at`, and there are intentionally **no DELETE RLS policies**. Deleting a record client-side means setting `deleted_at = now()` and syncing that update, never issuing an actual `DELETE`.
 

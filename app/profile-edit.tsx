@@ -92,12 +92,14 @@ export default function ProfileEditScreen() {
       fileReader.readAsArrayBuffer(blob);
       const arrayBuffer = await arrayBufferPromise;
 
-      const fileExt = uri.split(".").pop();
-      const fileName = `${session.user.id}-${Date.now()}.${fileExt}`;
+      const fileExt = blob.type ? blob.type.split("/").pop() : uri.split(".").pop();
+      const fileName = `${session.user.id}/avatar/${Date.now()}.${fileExt}`;
+
+      const bucketName = process.env.EXPO_PUBLIC_SUPABASE_BUCKET || "BakiRx";
 
       // Upload to Supabase Storage
       const { error: uploadError } = await supabase.storage
-        .from("avatars")
+        .from(bucketName)
         .upload(fileName, arrayBuffer, {
           contentType: blob.type,
           upsert: true,
@@ -106,7 +108,7 @@ export default function ProfileEditScreen() {
       if (uploadError) throw uploadError;
 
       // Get public URL
-      const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);
+      const { data } = supabase.storage.from(bucketName).getPublicUrl(fileName);
       if (!data?.publicUrl) throw new Error("Could not retrieve public URL.");
 
       setAvatarUrl(data.publicUrl);

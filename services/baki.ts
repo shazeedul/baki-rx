@@ -54,11 +54,11 @@ export async function getCustomersWithBalances(db: SQLite.SQLiteDatabase, busine
  */
 export async function getCustomerLedger(db: SQLite.SQLiteDatabase, customerId: string, businessId: string): Promise<LedgerEntry[]> {
   const query = `
-    SELECT id, 'sale' as type, amount, date, description, NULL as payment_method
+    SELECT id, 'sale' as type, amount, sale_date as date, description, NULL as payment_method
     FROM sales
     WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL
     UNION ALL
-    SELECT id, 'collection' as type, amount, date, NULL as description, payment_method
+    SELECT id, 'collection' as type, amount, collection_date as date, NULL as description, payment_method
     FROM collections
     WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL
     ORDER BY date DESC

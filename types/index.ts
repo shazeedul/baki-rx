@@ -20,14 +20,14 @@ export interface Sale extends BaseEntity {
   customer_id: string | null;
   amount: number;
   description: string | null;
-  date: string; // ISO 8601
+  sale_date: string; // ISO 8601
 }
 
 export interface Collection extends BaseEntity {
   customer_id: string | null;
   amount: number;
   payment_method: string | null;
-  date: string; // ISO 8601
+  collection_date: string; // ISO 8601
 }
 
 export interface Business {
