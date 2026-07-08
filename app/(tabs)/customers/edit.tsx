@@ -16,6 +16,7 @@ export default function EditCustomerScreen() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("created");
 
   useEffect(() => {
     if (!id || !businessId) return;
@@ -24,6 +25,7 @@ export default function EditCustomerScreen() {
         setName(customer.name);
         setPhone(customer.phone || "");
         setAddress(customer.address || "");
+        setSyncStatus(customer.sync_status || "created");
       } else {
         Alert.alert("Error", "Customer not found");
         router.back();
@@ -97,29 +99,32 @@ export default function EditCustomerScreen() {
     <SafeAreaView style={styles.container}>
       <Text style={styles.label}>Name *</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, syncStatus === 'synced' && styles.disabledInput]}
         value={name}
         onChangeText={setName}
         placeholder="Enter customer name"
+        editable={syncStatus !== 'synced'}
       />
 
       <Text style={styles.label}>Phone</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, syncStatus === 'synced' && styles.disabledInput]}
         value={phone}
         onChangeText={setPhone}
         placeholder="Enter phone number"
         keyboardType="phone-pad"
+        editable={syncStatus !== 'synced'}
       />
 
       <Text style={styles.label}>Address</Text>
       <TextInput
-        style={[styles.input, styles.textArea]}
+        style={[styles.input, styles.textArea, syncStatus === 'synced' && styles.disabledInput]}
         value={address}
         onChangeText={setAddress}
         placeholder="Enter address"
         multiline
         numberOfLines={3}
+        editable={syncStatus !== 'synced'}
       />
 
       <View style={styles.actions}>
@@ -127,12 +132,21 @@ export default function EditCustomerScreen() {
           <Button title="Cancel" color="#888" onPress={() => router.back()} disabled={saving} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title={saving ? "Saving..." : "Save"} onPress={handleSave} disabled={saving} />
+          <Button 
+            title={syncStatus === "synced" ? "Synced" : (saving ? "Saving..." : "Save")} 
+            onPress={handleSave} 
+            disabled={saving || syncStatus === "synced"} 
+          />
         </View>
       </View>
 
       <View style={styles.deleteAction}>
-        <Button title="Delete Customer" color="#d32f2f" onPress={handleDelete} disabled={saving} />
+        <Button 
+          title={syncStatus === "synced" ? "Cannot Delete Synced Customer" : "Delete Customer"} 
+          color="#d32f2f" 
+          onPress={handleDelete} 
+          disabled={saving || syncStatus === "synced"} 
+        />
       </View>
     </SafeAreaView>
   );
@@ -167,5 +181,9 @@ const styles = StyleSheet.create({
   },
   deleteAction: {
     marginTop: 30,
+  },
+  disabledInput: {
+    backgroundColor: '#f0f0f0',
+    color: '#999',
   }
 });
