@@ -43,7 +43,7 @@ export default function CreateCollectionScreen() {
         customer_id: isWalkIn ? null : customerId,
         amount: numAmount,
         payment_method: paymentMethod.trim() || null,
-        date: new Date().toISOString(),
+        collection_date: new Date().toISOString(),
       });
       router.back();
     } catch (error) {

@@ -1,4 +1,5 @@
 import { getCollections } from "@/database/sqlite/repositories/collections";
+import { getCustomers } from "@/database/sqlite/repositories/customers";
 import { useAuth } from "@/hooks/useAuth";
 import { Collection } from "@/types";
 import { router, useFocusEffect } from "expo-router";
@@ -10,6 +11,7 @@ export default function CollectionsScreen() {
   const db = useSQLiteContext();
   const { businessId } = useAuth();
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [customers, setCustomers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   const fetchCollections = useCallback(async () => {
@@ -17,6 +19,12 @@ export default function CollectionsScreen() {
     setLoading(true);
     try {
       const data = await getCollections(db, businessId);
+      const custData = await getCustomers(db, businessId);
+      
+      const custMap: Record<string, string> = {};
+      custData.forEach(c => custMap[c.id] = c.name);
+      
+      setCustomers(custMap);
       setCollections(data);
     } catch (error) {
       console.error("Failed to load collections", error);
@@ -34,13 +42,10 @@ export default function CollectionsScreen() {
   const renderItem = ({ item }: { item: Collection }) => (
     <View style={styles.card}>
       <View style={styles.cardLeft}>
-        <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
-        <Text style={styles.desc}>{item.payment_method || 'Payment'}</Text>
-        {item.customer_id ? (
-          <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
-        ) : (
-          <Text style={styles.walkIn}>Walk-in Customer</Text>
-        )}
+        <Text style={styles.date}>{new Date(item.collection_date).toLocaleDateString()}</Text>
+        <Text style={styles.customerName}>
+          {item.customer_id ? (customers[item.customer_id] || 'Unknown Customer') : 'Walk-in Customer'}
+        </Text>
       </View>
       <View style={styles.cardRight}>
         <Text style={styles.amount}>৳{item.amount.toFixed(2)}</Text>
@@ -113,20 +118,15 @@ const styles = StyleSheet.create({
     color: '#888',
   },
   desc: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  customerId: {
-    fontSize: 12,
+    fontSize: 14,
     color: '#555',
     marginTop: 4,
   },
-  walkIn: {
-    fontSize: 12,
-    color: '#43a047',
-    marginTop: 4,
+  customerName: {
+    fontSize: 16,
     fontWeight: 'bold',
+    color: '#1976d2',
+    marginTop: 4,
   },
   cardRight: {
     alignItems: 'flex-end',

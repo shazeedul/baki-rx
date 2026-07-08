@@ -106,7 +106,7 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+      <TouchableOpacity style={styles.backButton} onPress={() => router.navigate('/(tabs)/dashboard')}>
         <Text style={styles.backText}>← Back to Dashboard</Text>
       </TouchableOpacity>
     </View>

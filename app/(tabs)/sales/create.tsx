@@ -4,6 +4,7 @@ import { Dropdown } from 'react-native-element-dropdown';
 import { router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { createSale } from "../../../database/sqlite/repositories/sales";
+import { createCollection } from "../../../database/sqlite/repositories/collections";
 import { getCustomers } from "../../../database/sqlite/repositories/customers";
 import { useAuth } from "../../../hooks/useAuth";
 import { Customer } from "../../../types";
@@ -16,6 +17,7 @@ export default function CreateSaleScreen() {
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [customerId, setCustomerId] = useState<string>("");
   const [amount, setAmount] = useState("");
+  const [paidAmount, setPaidAmount] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState("");
@@ -27,8 +29,14 @@ export default function CreateSaleScreen() {
 
   const handleSave = async () => {
     const numAmount = parseFloat(amount);
+    const numPaid = parseFloat(paidAmount || "0");
+
     if (isNaN(numAmount) || numAmount <= 0) {
       Alert.alert("Validation", "Please enter a valid amount.");
+      return;
+    }
+    if (isNaN(numPaid) || numPaid < 0) {
+      Alert.alert("Validation", "Please enter a valid paid amount.");
       return;
     }
     if (!isWalkIn && !customerId) {
@@ -38,13 +46,26 @@ export default function CreateSaleScreen() {
 
     setSaving(true);
     try {
+      // 1. Create the Sale (Debit)
       await createSale(db, {
         business_id: businessId || "default_business_id",
         customer_id: isWalkIn ? null : customerId,
         amount: numAmount,
         description: description.trim() || null,
-        date: new Date().toISOString(),
+        sale_date: new Date().toISOString(),
       });
+
+      // 2. Create the Collection (Credit) if they paid something
+      if (numPaid > 0) {
+        await createCollection(db, {
+          business_id: businessId || "default_business_id",
+          customer_id: isWalkIn ? null : customerId,
+          amount: numPaid,
+          payment_method: "Cash", // Default to Cash for quick entry
+          collection_date: new Date().toISOString(),
+        });
+      }
+
       router.back();
     } catch (error) {
       console.error("Failed to record sale:", error);
@@ -98,7 +119,7 @@ export default function CreateSaleScreen() {
         </View>
       )}
 
-      <Text style={styles.label}>Amount (৳) *</Text>
+      <Text style={styles.label}>Total Bill Amount (৳) *</Text>
       <TextInput
         style={styles.input}
         value={amount}
@@ -106,6 +127,24 @@ export default function CreateSaleScreen() {
         placeholder="0.00"
         keyboardType="decimal-pad"
       />
+
+      <Text style={styles.label}>Paid Amount (৳)</Text>
+      <TextInput
+        style={styles.input}
+        value={paidAmount}
+        onChangeText={setPaidAmount}
+        placeholder="0.00"
+        keyboardType="decimal-pad"
+      />
+
+      {parseFloat(amount || "0") > 0 && (
+        <View style={styles.dueContainer}>
+          <Text style={styles.dueLabel}>Due Amount:</Text>
+          <Text style={[styles.dueValue, (parseFloat(amount || "0") - parseFloat(paidAmount || "0")) > 0 ? styles.duePositive : styles.dueZero]}>
+            ৳ {(parseFloat(amount || "0") - parseFloat(paidAmount || "0")).toFixed(2)}
+          </Text>
+        </View>
+      )}
 
       <Text style={styles.label}>Description</Text>
       <TextInput
@@ -189,5 +228,30 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     marginTop: 20,
+  },
+  dueContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#f1f8e9',
+    padding: 15,
+    borderRadius: 8,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#c5e1a5',
+  },
+  dueLabel: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#33691e',
+  },
+  dueValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  duePositive: {
+    color: '#d32f2f',
+  },
+  dueZero: {
+    color: '#33691e',
   }
 });

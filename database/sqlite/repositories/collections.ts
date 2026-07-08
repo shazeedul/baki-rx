@@ -4,9 +4,9 @@ import { generateUUID } from '../../../utils/crypto';
 
 export const getCollections = async (db: SQLite.SQLiteDatabase, businessId: string, customerId?: string): Promise<Collection[]> => {
   if (customerId) {
-    return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [customerId, businessId]);
+    return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE customer_id = ? AND business_id = ? AND deleted_at IS NULL ORDER BY collection_date DESC', [customerId, businessId]);
   }
-  return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE business_id = ? AND deleted_at IS NULL ORDER BY date DESC', [businessId]);
+  return await db.getAllAsync<Collection>('SELECT * FROM collections WHERE business_id = ? AND deleted_at IS NULL ORDER BY collection_date DESC', [businessId]);
 };
 
 export const createCollection = async (
@@ -17,8 +17,8 @@ export const createCollection = async (
   const now = new Date().toISOString();
   
   await db.runAsync(
-    'INSERT INTO collections (id, business_id, customer_id, amount, payment_method, date, created_at, updated_at, deleted_at, sync_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    [id, data.business_id, data.customer_id, data.amount, data.payment_method, data.date, now, now, null, 'created']
+    'INSERT INTO collections (id, business_id, customer_id, amount, payment_method, collection_date, created_at, updated_at, deleted_at, sync_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [id, data.business_id, data.customer_id, data.amount, data.payment_method, data.collection_date, now, now, null, 'created']
   );
   return id;
 };
