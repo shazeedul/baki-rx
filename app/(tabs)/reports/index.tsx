@@ -1,8 +1,9 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, ScrollView } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { useFocusEffect } from "expo-router";
-import { useAuth } from "../../../hooks/useAuth";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function ReportsScreen() {
   const db = useSQLiteContext();
@@ -39,7 +40,8 @@ export default function ReportsScreen() {
   );
 
   return (
-    <ScrollView style={styles.container}>
+    <SafeAreaView style={styles.container}>
+    <ScrollView style={{flex: 1}}>
       <View style={styles.header}>
         <Text style={styles.title}>Aggregate Reports</Text>
       </View>
@@ -71,6 +73,7 @@ export default function ReportsScreen() {
         </View>
       )}
     </ScrollView>
+    </SafeAreaView>
   );
 }
 

@@ -2,10 +2,11 @@ import { getCollections } from "@/database/sqlite/repositories/collections";
 import { getCustomers } from "@/database/sqlite/repositories/customers";
 import { useAuth } from "@/hooks/useAuth";
 import { Collection } from "@/types";
-import { router, useFocusEffect } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Button, FlatList, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CollectionsScreen() {
   const db = useSQLiteContext();
@@ -20,10 +21,10 @@ export default function CollectionsScreen() {
     try {
       const data = await getCollections(db, businessId);
       const custData = await getCustomers(db, businessId);
-      
+
       const custMap: Record<string, string> = {};
       custData.forEach(c => custMap[c.id] = c.name);
-      
+
       setCustomers(custMap);
       setCollections(data);
     } catch (error) {
@@ -54,11 +55,15 @@ export default function CollectionsScreen() {
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Collections (Credits)</Text>
-        <Button title="Add Payment" onPress={() => router.push('/(tabs)/collections/create')} />
-      </View>
+    <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{
+        title: 'Collection list',
+        headerRight: () => (
+          <View style={{ paddingRight: 15 }}>
+            <Button title="Add Collection" onPress={() => router.push('/(tabs)/collections/create')} />
+          </View>
+        ),
+      }} />
 
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
@@ -71,7 +76,7 @@ export default function CollectionsScreen() {
           ListEmptyComponent={<Text style={styles.empty}>No collections recorded yet.</Text>}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

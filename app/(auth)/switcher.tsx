@@ -1,7 +1,7 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { useAuth, BusinessMembership } from '@/hooks/useAuth';
+import { BusinessMembership, useAuth } from '@/hooks/useAuth';
 import { router } from 'expo-router';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function BusinessSwitcherScreen() {
   const { availableBusinesses, switchBusiness, businessId, signOut } = useAuth();
@@ -14,8 +14,8 @@ export default function BusinessSwitcherScreen() {
   const renderItem = ({ item }: { item: BusinessMembership }) => {
     const isActive = item.business_id === businessId;
     return (
-      <TouchableOpacity 
-        style={[styles.card, isActive && styles.activeCard]} 
+      <TouchableOpacity
+        style={[styles.card, isActive && styles.activeCard]}
         onPress={() => handleSelect(item.business_id)}
       >
         <View>
@@ -29,11 +29,11 @@ export default function BusinessSwitcherScreen() {
 
   if (availableBusinesses.length === 0) {
     return (
-      <View style={styles.container}>
+      <SafeAreaView style={styles.container}>
         <Text style={styles.title}>Access Denied</Text>
         <Text style={styles.subtitle}>You don&apos;t have access to any business. Please contact the administrator.</Text>
-        <TouchableOpacity 
-          style={styles.logoutButton} 
+        <TouchableOpacity
+          style={styles.logoutButton}
           onPress={async () => {
             await signOut();
             router.replace('/');
@@ -41,22 +41,22 @@ export default function BusinessSwitcherScreen() {
         >
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Text style={styles.title}>Select a Business</Text>
       <Text style={styles.subtitle}>You are a member of multiple businesses. Choose one to continue.</Text>
-      
+
       <FlatList
         data={availableBusinesses}
         keyExtractor={item => item.business_id}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

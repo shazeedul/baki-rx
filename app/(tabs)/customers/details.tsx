@@ -1,17 +1,18 @@
-import { useState, useCallback } from "react";
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity } from "react-native";
-import { useLocalSearchParams, router, useFocusEffect } from "expo-router";
+import { getCustomer } from "@/database/sqlite/repositories/customers";
+import { useAuth } from "@/hooks/useAuth";
+import { calculateCustomerBalance, getCustomerLedger, LedgerEntry } from "@/services/baki";
+import { Customer } from "@/types";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { getCustomerLedger, LedgerEntry, calculateCustomerBalance } from "../../../services/baki";
-import { getCustomer } from "../../../database/sqlite/repositories/customers";
-import { Customer } from "../../../types";
-import { useAuth } from "../../../hooks/useAuth";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CustomerDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const { businessId } = useAuth();
-  
+
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [balance, setBalance] = useState<number>(0);
@@ -23,10 +24,10 @@ export default function CustomerDetailsScreen() {
     try {
       const c = await getCustomer(db, id, businessId);
       setCustomer(c);
-      
+
       const b = await calculateCustomerBalance(db, id, businessId);
       setBalance(b);
-      
+
       const l = await getCustomerLedger(db, id, businessId);
       setLedger(l);
     } catch (err) {
@@ -69,15 +70,15 @@ export default function CustomerDetailsScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.name}>{customer.name}</Text>
         <Text style={styles.phone}>{customer.phone || 'No phone'}</Text>
         <Text style={[styles.balance, { color: balance > 0 ? '#e53935' : '#43a047' }]}>
           {balance > 0 ? `Current Baki: ৳${balance.toFixed(2)}` : `Advance: ৳${Math.abs(balance).toFixed(2)}`}
         </Text>
-        <TouchableOpacity 
-          style={styles.editButton} 
+        <TouchableOpacity
+          style={styles.editButton}
           onPress={() => router.push(`/(tabs)/customers/edit?id=${customer.id}`)}
         >
           <Text style={styles.editButtonText}>Edit Customer</Text>
@@ -92,7 +93,7 @@ export default function CustomerDetailsScreen() {
         contentContainerStyle={styles.list}
         ListEmptyComponent={<Text style={styles.empty}>No transactions yet.</Text>}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 

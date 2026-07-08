@@ -1,10 +1,10 @@
-export type SyncStatus = 'created' | 'updated' | 'synced';
+export type SyncStatus = "created" | "updated" | "synced";
 
 export interface BaseEntity {
   id: string; // uuid
   business_id: string; // uuid
   created_at: string; // ISO 8601
-  updated_at: string; // ISO 8601
+  updated_at: string | null; // ISO 8601
   deleted_at: string | null; // ISO 8601
   sync_status: SyncStatus;
 }

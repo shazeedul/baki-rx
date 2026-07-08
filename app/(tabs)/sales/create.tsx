@@ -1,18 +1,19 @@
-import { useState, useEffect } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert, Switch, TouchableOpacity } from "react-native";
-import { Dropdown } from 'react-native-element-dropdown';
+import { createCollection } from "@/database/sqlite/repositories/collections";
+import { getCustomers } from "@/database/sqlite/repositories/customers";
+import { createSale } from "@/database/sqlite/repositories/sales";
+import { useAuth } from "@/hooks/useAuth";
+import { Customer } from "@/types";
 import { router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { createSale } from "../../../database/sqlite/repositories/sales";
-import { createCollection } from "../../../database/sqlite/repositories/collections";
-import { getCustomers } from "../../../database/sqlite/repositories/customers";
-import { useAuth } from "../../../hooks/useAuth";
-import { Customer } from "../../../types";
+import { useEffect, useState } from "react";
+import { Alert, Button, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Dropdown } from 'react-native-element-dropdown';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CreateSaleScreen() {
   const db = useSQLiteContext();
   const { businessId } = useAuth();
-  
+
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [customerId, setCustomerId] = useState<string>("");
@@ -76,7 +77,7 @@ export default function CreateSaleScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.walkInRow}>
         <Text style={styles.label}>Walk-in Customer?</Text>
         <Switch value={isWalkIn} onValueChange={setIsWalkIn} />
@@ -162,7 +163,7 @@ export default function CreateSaleScreen() {
           <Button title={saving ? "Saving..." : "Save Debit"} onPress={handleSave} disabled={saving} />
         </View>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

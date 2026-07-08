@@ -1,3 +1,4 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from "@/hooks/useAuth";
 import { getCustomersWithBalances } from "@/services/baki";
 import { router, useFocusEffect } from "expo-router";
@@ -68,7 +69,7 @@ export default function CustomersScreen() {
   }, [customers, searchQuery]);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <View style={styles.searchContainer}>
         <View style={styles.searchInputWrapper}>
           <TextInput
@@ -96,7 +97,7 @@ export default function CustomersScreen() {
           ListEmptyComponent={<Text style={styles.empty}>No customers found.</Text>}
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 }
 

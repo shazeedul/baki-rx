@@ -1,9 +1,10 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useState, useEffect } from "react";
 import { View, Text, TextInput, Button, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { getCustomer, updateCustomer, deleteCustomer } from "../../../database/sqlite/repositories/customers";
-import { useAuth } from "../../../hooks/useAuth";
+import { getCustomer, updateCustomer, deleteCustomer } from "@/database/sqlite/repositories/customers";
+import { useAuth } from "@/hooks/useAuth";
 
 export default function EditCustomerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -93,7 +94,7 @@ export default function EditCustomerScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <Text style={styles.label}>Name *</Text>
       <TextInput
         style={styles.input}
@@ -133,7 +134,7 @@ export default function EditCustomerScreen() {
       <View style={styles.deleteAction}>
         <Button title="Delete Customer" color="#d32f2f" onPress={handleDelete} disabled={saving} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
