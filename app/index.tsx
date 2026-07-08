@@ -1,10 +1,10 @@
+import { useAuth } from "@/hooks/useAuth";
 import { Redirect } from "expo-router";
-import { useAuth } from "../hooks/useAuth";
-import { View, Text } from "react-native";
+import { Text, View } from "react-native";
 
 export default function Index() {
-  const { session, businessId, availableBusinesses, isLoading } = useAuth();
-  
+  const { session, businessId, isLoading } = useAuth();
+
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
@@ -15,10 +15,6 @@ export default function Index() {
 
   if (!session) {
     return <Redirect href="/(auth)/login" />;
-  }
-
-  if (availableBusinesses.length === 0) {
-    return <Redirect href="/(auth)/onboarding" />;
   }
 
   if (!businessId) {

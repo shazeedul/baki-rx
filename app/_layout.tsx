@@ -1,7 +1,7 @@
+import { initializeDatabase } from "@/database/sqlite/schema";
+import { AuthProvider } from "@/hooks/useAuth";
 import { Stack } from "expo-router";
 import { SQLiteProvider } from "expo-sqlite";
-import { initializeDatabase } from "../database/sqlite/schema";
-import { AuthProvider } from "../hooks/useAuth";
 
 export default function RootLayout() {
   return (

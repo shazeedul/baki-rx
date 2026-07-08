@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert, Switch, ActivityIndicator, TouchableOpacity } from "react-native";
-import { Dropdown } from 'react-native-element-dropdown';
 import { router, useLocalSearchParams } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { getSale, updateSale, deleteSale } from "../../../database/sqlite/repositories/sales";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Dropdown } from 'react-native-element-dropdown';
 import { getCustomers } from "../../../database/sqlite/repositories/customers";
+import { deleteSale, getSale, updateSale } from "../../../database/sqlite/repositories/sales";
 import { useAuth } from "../../../hooks/useAuth";
 import { Customer } from "../../../types";
 
@@ -12,10 +12,10 @@ export default function EditSaleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const { businessId } = useAuth();
-  
+
   const [loading, setLoading] = useState(true);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  
+
   const [isWalkIn, setIsWalkIn] = useState(false);
   const [customerId, setCustomerId] = useState<string>("");
   const [amount, setAmount] = useState("");
@@ -50,7 +50,7 @@ export default function EditSaleScreen() {
       Alert.alert("Error", "Failed to load sale");
       setLoading(false);
     });
-  }, [db, id]);
+  }, [db, id, businessId]);
 
   const handleSave = async () => {
     const numAmount = parseFloat(amount);
@@ -85,8 +85,8 @@ export default function EditSaleScreen() {
       "Are you sure you want to delete this debit entry?",
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
+        {
+          text: "Delete",
           style: "destructive",
           onPress: async () => {
             setSaving(true);

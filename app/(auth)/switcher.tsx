@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { useAuth, BusinessMembership } from '../../hooks/useAuth';
+import { useAuth, BusinessMembership } from '@/hooks/useAuth';
 import { router } from 'expo-router';
 
 export default function BusinessSwitcherScreen() {
-  const { availableBusinesses, switchBusiness, businessId } = useAuth();
+  const { availableBusinesses, switchBusiness, businessId, signOut } = useAuth();
 
   const handleSelect = async (id: string) => {
     await switchBusiness(id);
@@ -26,6 +26,24 @@ export default function BusinessSwitcherScreen() {
       </TouchableOpacity>
     );
   };
+
+  if (availableBusinesses.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Access Denied</Text>
+        <Text style={styles.subtitle}>You don&apos;t have access to any business. Please contact the administrator.</Text>
+        <TouchableOpacity 
+          style={styles.logoutButton} 
+          onPress={async () => {
+            await signOut();
+            router.replace('/');
+          }}
+        >
+          <Text style={styles.logoutText}>Log Out</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -95,5 +113,17 @@ const styles = StyleSheet.create({
     color: '#43a047',
     fontWeight: 'bold',
     fontSize: 14,
+  },
+  logoutButton: {
+    backgroundColor: '#d32f2f',
+    padding: 15,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  logoutText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
   }
 });

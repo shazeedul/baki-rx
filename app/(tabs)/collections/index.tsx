@@ -1,11 +1,10 @@
-import { useState, useCallback } from "react";
-import { View, Text, Button, FlatList, StyleSheet, ActivityIndicator } from "react-native";
+import { getCollections } from "@/database/sqlite/repositories/collections";
+import { useAuth } from "@/hooks/useAuth";
+import { Collection } from "@/types";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { getCollections } from "../../../database/sqlite/repositories/collections";
-import { Collection } from "../../../types";
-
-import { useAuth } from "../../../hooks/useAuth";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Button, FlatList, StyleSheet, Text, View } from "react-native";
 
 export default function CollectionsScreen() {
   const db = useSQLiteContext();
@@ -24,7 +23,7 @@ export default function CollectionsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [db]);
+  }, [db, businessId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -38,9 +37,9 @@ export default function CollectionsScreen() {
         <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
         <Text style={styles.desc}>{item.payment_method || 'Payment'}</Text>
         {item.customer_id ? (
-           <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
+          <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
         ) : (
-           <Text style={styles.walkIn}>Walk-in Customer</Text>
+          <Text style={styles.walkIn}>Walk-in Customer</Text>
         )}
       </View>
       <View style={styles.cardRight}>
@@ -55,7 +54,7 @@ export default function CollectionsScreen() {
         <Text style={styles.title}>Collections (Credits)</Text>
         <Button title="Add Payment" onPress={() => router.push('/(tabs)/collections/create')} />
       </View>
-      
+
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
       ) : (

@@ -2,25 +2,53 @@ import { supabase } from "@/database/supabase/client";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSQLiteContext } from "expo-sqlite";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const db = useSQLiteContext();
 
   const handleLogin = async () => {
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-    setLoading(false);
 
     if (error) {
+      setLoading(false);
       Alert.alert("Error", error.message);
-    } else {
-      router.replace("/(tabs)/dashboard");
+      return;
     }
+
+    try {
+      // Post-login business fetch and upsert
+      const { data: memberships, error: memberError } = await supabase
+        .from('business_members')
+        .select('business_id, businesses(name, subscription_status)')
+        .eq('user_id', authData.user.id);
+        
+      if (!memberError && memberships && memberships.length > 0) {
+        for (const m of memberships as any[]) {
+          await db.runAsync(
+            'INSERT OR REPLACE INTO businesses (id, name, subscription_status) VALUES (?, ?, ?)',
+            [
+              m.business_id, 
+              m.businesses?.name || 'Unnamed Business', 
+              m.businesses?.subscription_status || 'trialing'
+            ]
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Failed to upsert businesses on login:", err);
+    }
+    
+    setLoading(false);
+    // Route to index to let the global router figure out dashboard vs onboarding vs switcher
+    router.replace("/");
   };
 
   return (

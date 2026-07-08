@@ -1,13 +1,40 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session } from '@supabase/supabase-js';
-import { supabase } from '../database/supabase/client';
 import * as SecureStore from 'expo-secure-store';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import { supabase } from '@/database/supabase/client';
+
+const setStorageItemAsync = async (key: string, value: string) => {
+  if (Platform.OS === 'web') {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      console.error('Local storage error', e);
+    }
+  } else {
+    await SecureStore.setItemAsync(key, value);
+  }
+};
+
+const getStorageItemAsync = async (key: string): Promise<string | null> => {
+  if (Platform.OS === 'web') {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) {
+      console.error('Local storage error', e);
+      return null;
+    }
+  } else {
+    return await SecureStore.getItemAsync(key);
+  }
+};
 
 export type BusinessMembership = {
   business_id: string;
   role: string;
   businesses: {
     name: string;
+    subscription_status?: string;
   } | null;
 };
 
@@ -25,8 +52,8 @@ const AuthContext = createContext<AuthContextType>({
   businessId: null,
   availableBusinesses: [],
   isLoading: true,
-  signOut: async () => {},
-  switchBusiness: async () => {},
+  signOut: async () => { },
+  switchBusiness: async () => { },
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -41,39 +68,40 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setAvailableBusinesses([]);
       return;
     }
-    
+
     try {
       const { data, error } = await supabase
         .from('business_members')
         .select(`
           business_id, 
           role, 
-          businesses ( name )
+          businesses ( name, subscription_status )
         `)
-        .eq('profile_id', currentSession.user.id);
-        
+        .eq('user_id', currentSession.user.id);
+
       if (error) throw error;
-      
+
       const memberships = (data as unknown as BusinessMembership[]) || [];
       setAvailableBusinesses(memberships);
-      
+
       if (memberships.length === 0) {
+        console.warn("User has no business assigned.");
+        setAvailableBusinesses([]);
         setBusinessId(null);
       } else if (memberships.length === 1) {
         const id = memberships[0].business_id;
-        await SecureStore.setItemAsync(`active_business:${currentSession.user.id}`, id);
+        await setStorageItemAsync(`active_business_${currentSession.user.id}`, id);
         setBusinessId(id);
       } else {
-        const savedId = await SecureStore.getItemAsync(`active_business:${currentSession.user.id}`);
+        const savedId = await getStorageItemAsync(`active_business_${currentSession.user.id}`);
         if (savedId && memberships.some(m => m.business_id === savedId)) {
           setBusinessId(savedId);
         } else {
-          setBusinessId(null); // Force selection
+          setBusinessId(null); // Force selection via switcher
         }
       }
     } catch (err) {
       console.error("Error fetching business_members", err);
-      // Fallback
       setAvailableBusinesses([]);
       setBusinessId(null);
     }
@@ -102,7 +130,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const switchBusiness = async (id: string) => {
     if (session) {
-      await SecureStore.setItemAsync(`active_business:${session.user.id}`, id);
+      await setStorageItemAsync(`active_business_${session.user.id}`, id);
     }
     setBusinessId(id);
   };

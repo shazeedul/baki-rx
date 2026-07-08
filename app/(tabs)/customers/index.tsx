@@ -30,7 +30,7 @@ export default function CustomersScreen() {
     } finally {
       setLoading(false);
     }
-  }, [db]);
+  }, [db, businessId]);
 
   useFocusEffect(
     useCallback(() => {

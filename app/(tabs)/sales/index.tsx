@@ -1,7 +1,7 @@
-import { useState, useCallback } from "react";
-import { View, Text, Button, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, Button, FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { getSales } from "../../../database/sqlite/repositories/sales";
 import { Sale } from "../../../types";
 
@@ -24,7 +24,7 @@ export default function SalesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [db]);
+  }, [db, businessId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -33,7 +33,7 @@ export default function SalesScreen() {
   );
 
   const renderItem = ({ item }: { item: Sale }) => (
-    <TouchableOpacity 
+    <TouchableOpacity
       style={styles.card}
       onPress={() => router.push(`/(tabs)/sales/edit?id=${item.id}`)}
     >
@@ -41,9 +41,9 @@ export default function SalesScreen() {
         <Text style={styles.date}>{new Date(item.date).toLocaleDateString()}</Text>
         <Text style={styles.desc}>{item.description || 'Sale'}</Text>
         {item.customer_id ? (
-           <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
+          <Text style={styles.customerId}>Customer ID: {item.customer_id}</Text>
         ) : (
-           <Text style={styles.walkIn}>Walk-in Customer</Text>
+          <Text style={styles.walkIn}>Walk-in Customer</Text>
         )}
       </View>
       <View style={styles.cardRight}>
@@ -58,7 +58,7 @@ export default function SalesScreen() {
         <Text style={styles.title}>Sales (Debits)</Text>
         <Button title="Add Sale" onPress={() => router.push('/(tabs)/sales/create')} />
       </View>
-      
+
       {loading ? (
         <ActivityIndicator size="large" color="#0000ff" style={{ marginTop: 20 }} />
       ) : (
