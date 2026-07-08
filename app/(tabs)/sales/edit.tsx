@@ -23,6 +23,7 @@ export default function EditSaleScreen() {
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState("");
+  const [syncStatus, setSyncStatus] = useState("created");
 
   useEffect(() => {
     if (!businessId) return;
@@ -41,6 +42,7 @@ export default function EditSaleScreen() {
         } else {
           setIsWalkIn(true);
         }
+        setSyncStatus(sale.sync_status || "created");
       } else {
         Alert.alert("Error", "Sale not found");
         router.back();
@@ -117,7 +119,7 @@ export default function EditSaleScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.walkInRow}>
         <Text style={styles.label}>Walk-in Customer?</Text>
-        <Switch value={isWalkIn} onValueChange={setIsWalkIn} />
+        <Switch value={isWalkIn} onValueChange={setIsWalkIn} disabled={syncStatus === 'synced'} />
       </View>
 
       {!isWalkIn && (
@@ -134,6 +136,7 @@ export default function EditSaleScreen() {
               placeholder="Select Customer"
               value={customerId}
               onChange={item => setCustomerId(item.value)}
+              disable={syncStatus === 'synced'}
               renderInputSearch={(onSearch) => (
                 <View style={styles.dropdownSearchWrapper}>
                   <TextInput
@@ -159,19 +162,21 @@ export default function EditSaleScreen() {
 
       <Text style={styles.label}>Amount (৳) *</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, syncStatus === 'synced' && styles.disabledInput]}
         value={amount}
         onChangeText={setAmount}
         placeholder="0.00"
         keyboardType="decimal-pad"
+        editable={syncStatus !== 'synced'}
       />
 
       <Text style={styles.label}>Description</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, syncStatus === 'synced' && styles.disabledInput]}
         value={description}
         onChangeText={setDescription}
         placeholder="e.g. Paracetamol"
+        editable={syncStatus !== 'synced'}
       />
 
       <View style={styles.actions}>
@@ -179,12 +184,21 @@ export default function EditSaleScreen() {
           <Button title="Cancel" color="#888" onPress={() => router.back()} disabled={saving} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title={saving ? "Saving..." : "Save Changes"} onPress={handleSave} disabled={saving} />
+          <Button 
+            title={syncStatus === "synced" ? "Synced" : (saving ? "Saving..." : "Save Changes")} 
+            onPress={handleSave} 
+            disabled={saving || syncStatus === "synced"} 
+          />
         </View>
       </View>
 
       <View style={styles.deleteAction}>
-        <Button title="Delete Debit" color="#d32f2f" onPress={handleDelete} disabled={saving} />
+        <Button 
+          title={syncStatus === "synced" ? "Cannot Delete Synced Sale" : "Delete Debit"} 
+          color="#d32f2f" 
+          onPress={handleDelete} 
+          disabled={saving || syncStatus === "synced"} 
+        />
       </View>
     </SafeAreaView>
   );
@@ -255,5 +269,9 @@ const styles = StyleSheet.create({
   },
   deleteAction: {
     marginTop: 30,
+  },
+  disabledInput: {
+    backgroundColor: '#f0f0f0',
+    color: '#999',
   }
 });
