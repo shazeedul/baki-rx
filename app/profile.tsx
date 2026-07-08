@@ -2,8 +2,8 @@ import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, Alert, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { useAuth } from "../hooks/useAuth";
-import { supabase } from "../database/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/database/supabase/client";
 
 export default function ProfileScreen() {
   const { session, businessId, signOut } = useAuth();
